@@ -1096,6 +1096,9 @@ def test_sanitized_historical_chain_reaches_non_effective_authorization_boundary
     monkeypatch.setattr(
         inner_runner, "get_context", lambda _method: _ImmediateProcessContext()
     )
+    # The fixture process executes _worker inline, so process-group isolation
+    # would affect the pytest process rather than a spawned child on POSIX.
+    monkeypatch.setattr(inner_runner, "isolate_process_group", lambda: None)
     inner_directories = []
     for index, mode in enumerate(corpus["inner_modes"]):
         directory = (
