@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from copy import deepcopy
 from statistics import mean, median, pstdev
-from typing import Any
+from typing import Any, Final, Mapping
 
 from creditrep.config.loader import sha256_canonical
 
 SCIENTIFIC_DIGEST = "4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75"
 MODES = {"cpu_parallel_1": 1, "cpu_parallel_2": 2}
+MODE_TO_PROJECTION_KEY: Final[Mapping[str, str]] = {
+    "cpu_parallel_1": "single_vm_parallel_1",
+    "cpu_parallel_2": "single_vm_parallel_2",
+}
 CANONICAL_TOTAL_FITS = 54_270
 SCHEMA_VERSION = 3
 DATASET_FINGERPRINTS = {
@@ -20,6 +24,14 @@ DATASET_FINGERPRINTS = {
 
 class PreflightError(ValueError):
     """Stable planning/validation failure."""
+
+
+def projection_key_for_mode(mode: str) -> str:
+    """Translate an operational mode to its public projection key, fail closed."""
+    try:
+        return MODE_TO_PROJECTION_KEY[mode]
+    except KeyError as exc:
+        raise PreflightError("unsupported_mode") from exc
 
 
 def plan_digest(plan: dict[str, Any]) -> str:
@@ -734,8 +746,10 @@ def project(
             "canonical_inner_fits": 54000,
             "outer_refits_unmeasured": 270,
         },
-        "single_vm_parallel_1": estimates["cpu_parallel_1"],
-        "single_vm_parallel_2": estimates["cpu_parallel_2"],
+        **{
+            projection_key_for_mode(mode): estimates[mode]
+            for mode in MODES
+        },
         "two_vm_cpu": two_vm,
         "gpu": {"status": "pending_gpu_preflight"},
         "cost": {

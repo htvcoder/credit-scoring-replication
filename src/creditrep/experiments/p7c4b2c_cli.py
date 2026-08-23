@@ -37,7 +37,11 @@ from creditrep.experiments.p7c4b2b_preflight import (
     validate_artifacts as validate_inner_artifacts,
 )
 from creditrep.protocols.p7c4b2b import MODES as INNER_MODES
-from creditrep.protocols.p7c4b2b import project as project_inner
+from creditrep.protocols.p7c4b2b import (
+    PreflightError as InnerPreflightError,
+    project as project_inner,
+    projection_key_for_mode,
+)
 from creditrep.protocols.p7c4b2a import load_manifest
 from creditrep.protocols.p7c4b2c import (
     P7C4B2CError,
@@ -78,6 +82,30 @@ def _atomic_json(path: Path, value: dict) -> None:
     finally:
         if temporary.exists():
             temporary.unlink()
+
+
+def _validated_inner_elapsed_projection(
+    raw_inner: dict, selected_mode: str
+) -> tuple[dict, list]:
+    try:
+        projection_key = projection_key_for_mode(selected_mode)
+    except InnerPreflightError as exc:
+        raise P7C4B2CError("unsupported_inner_projection_mode") from exc
+    selected = raw_inner.get(projection_key, {})
+    hours = selected.get("inner_fit_projection", {}).get(
+        "conditional_work_conserving_elapsed_hours", {}
+    )
+    bounds = hours.get("tc_gmc_range")
+    point = hours.get("point")
+    if (
+        raw_inner.get("coverage", {}).get("observed_strata") != 36
+        or not isinstance(bounds, list)
+        or len(bounds) != 2
+        or isinstance(point, bool)
+        or not isinstance(point, (int, float))
+    ):
+        raise P7C4B2CError("inner_projection_incomplete")
+    return hours, bounds
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -336,18 +364,9 @@ def main(argv: list[str] | None = None) -> int:
                 args.selected_mode if args.command == "derive-overhead"
                 else (overhead_mapping or {}).get("selected_mode")
             )
-            selected = raw_inner.get(selected_mode, {})
-            hours = selected.get("inner_fit_projection", {}).get(
-                "conditional_work_conserving_elapsed_hours", {}
+            hours, bounds = _validated_inner_elapsed_projection(
+                raw_inner, selected_mode
             )
-            bounds = hours.get("tc_gmc_range")
-            if (
-                raw_inner.get("coverage", {}).get("observed_strata") != 36
-                or not isinstance(bounds, list)
-                or len(bounds) != 2
-                or not isinstance(hours.get("point"), (int, float))
-            ):
-                raise P7C4B2CError("inner_projection_incomplete")
             source_hashes = sorted(
                 [
                     sha256_canonical(

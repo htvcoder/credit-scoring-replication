@@ -16,13 +16,17 @@ from creditrep.experiments.p7c4b2c_preflight import (
     validate_resume_state,
 )
 from creditrep.experiments import p7c4b2c_preflight as outer_runner
-from creditrep.experiments.p7c4b2c_cli import main as cli_main
+from creditrep.experiments.p7c4b2c_cli import (
+    _validated_inner_elapsed_projection,
+    main as cli_main,
+)
 from creditrep.protocols.p7c4b2a import load_manifest
 from creditrep.protocols.p7c4b2b import (
     DATASET_FINGERPRINTS as INNER_DATASET_FINGERPRINTS,
     SCIENTIFIC_DIGEST as INNER_SCIENTIFIC_DIGEST,
     build_plan as build_inner_plan,
     machine_profile_digest,
+    projection_key_for_mode,
 )
 from creditrep.protocols.p7c4b2b_authorization import (
     APPROVAL_PHRASE as INNER_APPROVAL_PHRASE,
@@ -75,6 +79,75 @@ def _read(path: Path):
 
 def _write(path: Path, value):
     path.write_text(json.dumps(value, sort_keys=True) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "mode,key",
+    [
+        ("cpu_parallel_1", "single_vm_parallel_1"),
+        ("cpu_parallel_2", "single_vm_parallel_2"),
+    ],
+)
+def test_operational_mode_resolves_to_inner_projection_key(mode, key):
+    assert projection_key_for_mode(mode) == key
+
+
+def _historical_inner_projection():
+    elapsed = {"point": 12.5, "tc_gmc_range": [10.0, 15.0]}
+    return {
+        "coverage": {"observed_strata": 36, "canonical_inner_fits": 54000},
+        "single_vm_parallel_1": {
+            "inner_fit_projection": {
+                "conditional_work_conserving_elapsed_hours": deepcopy(elapsed)
+            }
+        },
+        "single_vm_parallel_2": {
+            "inner_fit_projection": {
+                "conditional_work_conserving_elapsed_hours": deepcopy(elapsed)
+            }
+        },
+    }
+
+
+@pytest.mark.parametrize("mode", ["cpu_parallel_1", "cpu_parallel_2"])
+def test_historical_inner_projection_shape_is_accepted(mode):
+    hours, bounds = _validated_inner_elapsed_projection(
+        _historical_inner_projection(), mode
+    )
+    assert hours["point"] == 12.5
+    assert bounds == [10.0, 15.0]
+
+
+def test_missing_mapped_inner_projection_fails_closed():
+    projection = _historical_inner_projection()
+    del projection["single_vm_parallel_2"]
+    with pytest.raises(P7C4B2CError, match="inner_projection_incomplete"):
+        _validated_inner_elapsed_projection(projection, "cpu_parallel_2")
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("point", "12.5"),
+        ("point", True),
+        ("tc_gmc_range", [10.0]),
+        ("tc_gmc_range", (10.0, 15.0)),
+    ],
+)
+def test_malformed_inner_elapsed_projection_fails_closed(field, value):
+    projection = _historical_inner_projection()
+    projection["single_vm_parallel_2"]["inner_fit_projection"][
+        "conditional_work_conserving_elapsed_hours"
+    ][field] = value
+    with pytest.raises(P7C4B2CError, match="inner_projection_incomplete"):
+        _validated_inner_elapsed_projection(projection, "cpu_parallel_2")
+
+
+def test_unsupported_operational_mode_fails_closed():
+    with pytest.raises(P7C4B2CError, match="unsupported_inner_projection_mode"):
+        _validated_inner_elapsed_projection(
+            _historical_inner_projection(), "cpu_parallel_3"
+        )
 
 
 def test_population_sampling_and_plan_hash_are_deterministic():
