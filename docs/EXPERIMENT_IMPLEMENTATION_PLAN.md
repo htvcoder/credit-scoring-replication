@@ -431,7 +431,7 @@ Generated from website/content/progress.yaml. Do not edit manually.
 - Last completed phase: Phase 6
 - Current phase: Phase 7
 - Next phase: Phase 7 - Core replication run
-- Updated at: 2026-08-15
+- Updated at: 2026-08-23
 
 | Phase | Status | Milestone tag |
 | --- | --- | --- |
@@ -488,6 +488,7 @@ Phase 7 checkpoints:
 - P7C.4B.2c: Completed - Implementation completed / valid target result pending — historical outer P1 attempt failed after 9 AC tasks because its environment bound only AC/GMC. Failed evidence is retained and terminal-invalid; there is no valid projection result. Closed-world six-dataset binding and transient-unit receipt recovery hotfix is under review; fresh post-merge evidence is required and canonical execution remains NO-GO.
 - P7C.4B.2d: Completed - Fresh target environment, proposal và effective authorization cho canary `p7c4b2d-target-rerun-01` đã cross-validate với Git/source, AC/GMC input identity, locked runtime inputs, mode, resource scope và bốn task. Authorization đã hết scope tại canary và không authorize canonical scientific execution; canonical execution vẫn NO-GO.
 - P7C.4B.2e: Completed - Fresh controlled target canary `p7c4b2d-target-rerun-01` completed and was operationally accepted: immutable launch record, one-time submission receipt, exact 4/4 authorized tasks, telemetry, completion marker và public validation đều hợp lệ. Đây không phải scientific execution/result và không làm scientific projection hay canonical execution eligible.
+- P7C.4B.2f: In Progress - Separate canonical execution approval and zero-submit launch-preparation control layer is under human review. It binds the eligible schema-2 plan and frozen release candidate to a validated target machine profile, but no real approval, authorization, submission, or scientific workload has occurred.
 
 Current scope limits:
 - Core replication has not run.
