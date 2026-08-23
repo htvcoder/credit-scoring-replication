@@ -49,6 +49,7 @@ from creditrep.protocols.p7c4b2c import (
     build_plan,
     derive_overhead_mapping,
     project_validated,
+    validate_combined_execution_projection,
     validate_combined_projection_identity,
     validate_combined_projection_sources,
     validate_plan,
@@ -165,6 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--authorization-proposal", type=Path)
     parser.add_argument("--effective-authorization", type=Path)
     parser.add_argument("--inner-projection", type=Path)
+    parser.add_argument("--combined-projection", type=Path)
     parser.add_argument("--inner-run", type=Path, action="append")
     parser.add_argument("--overhead-mapping", type=Path)
     parser.add_argument("--overhead-measurement", type=Path)
@@ -220,6 +222,16 @@ def main(argv: list[str] | None = None) -> int:
             if not args.overhead_measurement_run:
                 parser.error("validation requires --overhead-measurement-run")
             value = validate_overhead_measurement_run(args.overhead_measurement_run); _print(value); return EXIT_OK
+        if args.command == "inspect-eligibility" and args.combined_projection:
+            projection = _read(args.combined_projection)
+            report = validate_combined_execution_projection(projection)
+            _print(
+                {
+                    "execution_plan_eligible": report["valid"],
+                    "reason_codes": report["reason_codes"],
+                }
+            )
+            return EXIT_OK if report["valid"] else EXIT_INCOMPLETE
         if args.command == "create-plan":
             if args.output:
                 if args.output.exists():
@@ -467,6 +479,10 @@ def main(argv: list[str] | None = None) -> int:
             overhead_mapping=overhead_mapping,
             price_input=_read(args.price_input) if args.price_input else None,
         )
+        if args.command == "project" and args.output:
+            if args.output.exists():
+                raise P7C4B2CError("output_collision")
+            _atomic_json(args.output, projection)
         _print(
             projection
             if args.command == "project"

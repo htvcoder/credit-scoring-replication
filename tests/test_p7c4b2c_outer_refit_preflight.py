@@ -24,6 +24,7 @@ from creditrep.experiments.p7c4b2c_cli import (
     _validated_inner_elapsed_projection,
     main as cli_main,
 )
+from creditrep.experiments.p7c4b2b_cli import main as inner_cli_main
 from creditrep.protocols.p7c4b2a import load_manifest
 from creditrep.protocols.p7c4b2b import (
     DATASET_FINGERPRINTS as INNER_DATASET_FINGERPRINTS,
@@ -49,6 +50,7 @@ from creditrep.protocols.p7c4b2c import (
     P7C4B2CError,
     build_plan,
     derive_overhead_mapping,
+    execution_plan_binding_from_combined_projection,
     eligibility,
     project_validated,
     overhead_artifact_digest,
@@ -716,7 +718,11 @@ def test_cli_commands_and_exit_codes(tmp_path, capsys):
         == 0
     )
     assert cli_main(["validate-artifacts", "--run-dir", str(output)]) == 0
-    assert cli_main(["project", "--run-dir", str(output)]) == 3
+    projection_path = tmp_path / "cli-projection.json"
+    assert cli_main(
+        ["project", "--run-dir", str(output), "--output", str(projection_path)]
+    ) == 3
+    assert projection_path.exists()
     assert cli_main(["inspect-eligibility", "--run-dir", str(output)]) == 3
     assert "synthetic_evidence_not_target_evidence" in capsys.readouterr().out
 
@@ -950,13 +956,14 @@ def test_combined_projection_accepts_distinct_implementation_commits_when_scient
     assert report["source_git_commits"] == ["a" * 40, "e" * 40]
 
 
-def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
+def test_target_projection_requires_typed_inner_overhead_and_price_inputs(tmp_path):
     plan = _plan()
     records = _controlled_records(plan)
     validation = {
         "valid": True,
         "evidence_digest": sha256_canonical(records),
         "source_git_commit": "d" * 40,
+        "source_git_commits": ["d" * 40],
         "source_artifact_hashes": ["e" * 64, "f" * 64],
     }
     inner = {
@@ -1012,6 +1019,59 @@ def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
     assert projection["cost_projection"]["currency"] == "USD"
     assert projection["scientific_projection_eligible"] is True
     assert projection["canonical_scientific_execution_authorized"] is False
+
+    combined_path = tmp_path / "combined-projection.json"
+    execution_plan_path = tmp_path / "execution-plan.json"
+    _write(combined_path, projection)
+    assert inner_cli_main(
+        [
+            "propose-execution-plan",
+            "--combined-projection", str(combined_path),
+            "--mode", "cpu_parallel_2",
+            "--execution-plan-output", str(execution_plan_path),
+        ]
+    ) == 0
+    assert cli_main(
+        ["inspect-eligibility", "--combined-projection", str(combined_path)]
+    ) == 0
+    assert execution_plan_path.exists()
+    assert inner_cli_main(
+        [
+            "validate-execution-plan",
+            "--execution-plan", str(execution_plan_path),
+            "--combined-projection", str(combined_path),
+        ]
+    ) == 0
+    assert inner_cli_main(["propose-execution-plan"]) != 0
+    tampered_projection = deepcopy(projection)
+    tampered_projection["total_canonical_elapsed_seconds"]["point"] += 1
+    tampered_path = tmp_path / "tampered-projection.json"
+    _write(tampered_path, tampered_projection)
+    assert inner_cli_main(
+        [
+            "propose-execution-plan",
+            "--combined-projection", str(tampered_path),
+            "--mode", "cpu_parallel_2",
+        ]
+    ) != 0
+    assert inner_cli_main(
+        [
+            "propose-execution-plan",
+            "--combined-projection", str(combined_path),
+            "--mode", "cpu_parallel_1",
+        ]
+    ) != 0
+    tampered_plan = _read(execution_plan_path)
+    tampered_plan["runtime_range"]["point"] += 1
+    tampered_plan_path = tmp_path / "tampered-execution-plan.json"
+    _write(tampered_plan_path, tampered_plan)
+    assert inner_cli_main(
+        [
+            "validate-execution-plan",
+            "--execution-plan", str(tampered_plan_path),
+            "--combined-projection", str(combined_path),
+        ]
+    ) != 0
 
 
     invalid = project_validated(
@@ -1262,14 +1322,18 @@ def test_sanitized_historical_chain_reaches_non_effective_authorization_boundary
     assert projection["reason_codes"] == []
     assert projection["canonical_scientific_execution_authorized"] is False
 
+    execution_binding = execution_plan_binding_from_combined_projection(projection)
+    assert execution_binding is not None
+
     execution_plan = proposed_execution_plan(
-        git_commit="a" * 40,
+        git_commit="",
         preflight_plan_digest=outer_plan["plan_digest"],
         evidence_digest=combined["evidence_digest"],
         mode=corpus["selected_mode"],
-        runtime_range={"status": "complete_total_elapsed_supported", **projection["total_canonical_elapsed_seconds"]},
+        runtime_range=execution_binding["runtime_range"],
         ram={"status": "review_required"},
-        cost=projection["cost_projection"],
+        cost=execution_binding["cost_range"],
+        execution_projection_binding=execution_binding,
     )
     assert validate_execution_plan(execution_plan)["valid"] is True
     assert execution_approval_guard(execution_plan, None)["authorized"] is False

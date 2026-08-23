@@ -1089,6 +1089,107 @@ def overhead_artifact_digest(value: dict[str, Any]) -> str:
     )
 
 
+COMBINED_PROJECTION_ARTIFACT_TYPE = "p7c4b2c_combined_canonical_projection"
+
+
+def combined_projection_digest(value: dict[str, Any]) -> str:
+    """Digest the persisted combined projection without its self-reference."""
+    return sha256_canonical(
+        {key: item for key, item in value.items() if key != "combined_projection_digest"}
+    )
+
+
+def execution_plan_binding_from_combined_projection(
+    value: Any,
+) -> dict[str, Any] | None:
+    """Return the exact B2c evidence binding accepted for execution planning."""
+    if not isinstance(value, dict):
+        return None
+    total = value.get("total_canonical_elapsed_seconds")
+    cost = value.get("cost_projection")
+    source_hashes = value.get("source_artifact_hashes")
+    source_commits = value.get("source_git_commits")
+    required_digests = (
+        value.get("source_evidence_digest"),
+        value.get("inner_projection_source_evidence_digest"),
+        value.get("overhead_mapping_digest"),
+        value.get("overhead_measurement_digest"),
+        value.get("price_input_digest"),
+        value.get("locked_plan_digest"),
+        value.get("scientific_manifest_digest"),
+        value.get("combined_projection_digest"),
+    )
+    if (
+        value.get("artifact_type") != COMBINED_PROJECTION_ARTIFACT_TYPE
+        or value.get("schema_version") != SCHEMA_VERSION
+        or value.get("status") != "complete"
+        or value.get("execution_plan_eligible") is not True
+        or value.get("scientific_projection_eligible") is not True
+        or value.get("canonical_scientific_execution_authorized") is not False
+        or value.get("combined_projection_digest") != combined_projection_digest(value)
+        or not all(_digest(item) for item in required_digests)
+        or not _valid_git_commit_set(source_commits)
+        or not isinstance(source_hashes, list)
+        or not source_hashes
+        or any(not _digest(item) for item in source_hashes)
+        or not isinstance(total, dict)
+        or set(total) != {"point", "lower", "upper"}
+        or any(
+            not _plain_float(total.get(key), minimum=0.0) or total[key] <= 0
+            for key in total
+        )
+        or not (total["lower"] <= total["point"] <= total["upper"])
+        or not isinstance(cost, dict)
+        or set(cost) != {
+            "currency", "point", "lower", "upper", "price_per_hour", "vm_count",
+            "billing_unit", "pricing_timestamp", "source",
+        }
+        or any(
+            not _plain_float(cost.get(key), minimum=0.0) or cost[key] <= 0
+            for key in ("point", "lower", "upper", "price_per_hour")
+        )
+        or not _plain_int(cost.get("vm_count"), minimum=1)
+        or not all(isinstance(cost.get(key), str) and cost[key] for key in (
+            "currency", "billing_unit", "pricing_timestamp", "source",
+        ))
+        or not (cost["lower"] <= cost["point"] <= cost["upper"])
+    ):
+        return None
+    multiplier = float(cost["price_per_hour"]) * int(cost["vm_count"]) / 3600
+    if any(float(cost[key]) != float(total[key]) * multiplier for key in total):
+        return None
+    return {
+        "combined_projection_digest": value["combined_projection_digest"],
+        "locked_plan_digest": value["locked_plan_digest"],
+        "scientific_manifest_digest": value["scientific_manifest_digest"],
+        "source_evidence_digest": value["source_evidence_digest"],
+        "source_artifact_hashes": source_hashes,
+        "inner_projection_source_evidence_digest": value[
+            "inner_projection_source_evidence_digest"
+        ],
+        "overhead_mapping_digest": value["overhead_mapping_digest"],
+        "overhead_measurement_digest": value["overhead_measurement_digest"],
+        "price_input_digest": value["price_input_digest"],
+        "source_git_commits": source_commits,
+        "selected_mode": value["selected_mode"],
+        "runtime_range": {
+            "status": "complete_total_elapsed_supported",
+            **total,
+        },
+        "cost_range": cost,
+    }
+
+
+def validate_combined_execution_projection(value: Any) -> dict[str, Any]:
+    """Fail closed unless a persisted B2c projection can drive planning."""
+    binding = execution_plan_binding_from_combined_projection(value)
+    return {
+        "valid": binding is not None,
+        "reason_codes": [] if binding is not None else ["combined_projection_invalid"],
+        "execution_plan_binding": binding,
+    }
+
+
 def overhead_measurement_digest(value: dict[str, Any]) -> str:
     return sha256_canonical({key: item for key, item in value.items() if key != "measurement_digest"})
 
@@ -1433,18 +1534,28 @@ def project_validated(
             "pricing_timestamp": strict_price["pricing_timestamp"],
             "source": strict_price["source"],
         }
-    return {
+    value = {
         "schema_version": SCHEMA_VERSION,
+        "artifact_type": COMBINED_PROJECTION_ARTIFACT_TYPE,
         "status": "complete" if gate["execution_plan_eligible"] else "incomplete",
+        "locked_plan_digest": plan["plan_digest"],
+        "scientific_manifest_digest": plan["scientific_manifest_digest"],
         "source_evidence_digest": artifact_validation["evidence_digest"],
         "source_artifact_hashes": artifact_validation.get("source_artifact_hashes", []),
+        "source_git_commits": artifact_validation.get("source_git_commits", []),
         "coverage": coverage,
         "outer_refit_projection_by_mode": by_mode,
         "total_canonical_elapsed_seconds": total,
         "cost_projection": cost_projection,
+        "selected_mode": selected_mode,
         "inner_projection_source_evidence_digest": (inner_projection or {}).get(
             "source_evidence_digest"
         ),
+        "overhead_mapping_digest": (mapping or {}).get("artifact_digest"),
+        "overhead_measurement_digest": (mapping or {}).get("measurement_digest"),
+        "price_input_digest": sha256_canonical(strict_price)
+        if strict_price is not None
+        else None,
         "extrapolation_ratio": 270
         / max(len([x for x in records if x.get("classification") == "measured"]), 1),
         "warnings": warnings,
@@ -1452,3 +1563,5 @@ def project_validated(
         "canonical_scientific_execution_authorized": False,
         **gate,
     }
+    value["combined_projection_digest"] = combined_projection_digest(value)
+    return value

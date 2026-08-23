@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import re
 from statistics import mean, median, pstdev
 from typing import Any, Final, Mapping
 
@@ -832,15 +833,19 @@ def proposed_execution_plan(
     runtime_range: Any,
     ram: Any,
     cost: Any,
+    execution_projection_binding: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if (
         not isinstance(runtime_range, dict)
         or runtime_range.get("status") != "complete_total_elapsed_supported"
     ):
         raise PreflightError("projection_not_execution_plan_eligible")
+    if execution_projection_binding is not None and not _valid_execution_projection_binding(
+        execution_projection_binding
+    ):
+        raise PreflightError("combined_projection_binding_invalid")
     value = {
-        "schema_version": 1,
-        "git_commit": git_commit,
+        "schema_version": 2 if execution_projection_binding is not None else 1,
         "scientific_manifest_digest": SCIENTIFIC_DIGEST,
         "preflight_plan_digest": preflight_plan_digest,
         "preflight_evidence_digest": evidence_digest,
@@ -860,6 +865,13 @@ def proposed_execution_plan(
             "signature": None,
         },
     }
+    if execution_projection_binding is None:
+        value["git_commit"] = git_commit
+    else:
+        value["source_git_commits"] = execution_projection_binding[
+            "source_git_commits"
+        ]
+        value["execution_projection_binding"] = execution_projection_binding
     value["execution_plan_digest"] = sha256_canonical(value)
     return value
 
@@ -876,10 +888,27 @@ def validate_execution_plan(plan: dict[str, Any]) -> dict[str, Any]:
         codes.append("execution_plan_digest_mismatch")
     if plan.get("scientific_manifest_digest") != SCIENTIFIC_DIGEST:
         codes.append("scientific_manifest_digest_mismatch")
+    if plan.get("schema_version") not in {1, 2}:
+        codes.append("execution_plan_schema_invalid")
     if plan.get("proposed_compute_mode") not in MODES:
         codes.append("canonical_compute_mode_missing")
     if plan.get("approval", {}).get("status") != "pending_human_approval":
         codes.append("proposed_plan_must_remain_unapproved")
+    if plan.get("schema_version") == 2:
+        binding = plan.get("execution_projection_binding")
+        if (
+            not _valid_execution_projection_binding(binding)
+            or plan.get("source_git_commits") != binding.get("source_git_commits")
+            or plan.get("scientific_manifest_digest")
+            != binding.get("scientific_manifest_digest")
+            or plan.get("preflight_plan_digest") != binding.get("locked_plan_digest")
+            or plan.get("preflight_evidence_digest")
+            != binding.get("source_evidence_digest")
+            or plan.get("proposed_compute_mode") != binding.get("selected_mode")
+            or plan.get("runtime_range") != binding.get("runtime_range")
+            or plan.get("cost_range") != binding.get("cost_range")
+        ):
+            codes.append("combined_projection_binding_invalid")
     if codes:
         raise PreflightError(",".join(sorted(set(codes))))
     return {
@@ -887,6 +916,83 @@ def validate_execution_plan(plan: dict[str, Any]) -> dict[str, Any]:
         "execution_plan_digest": plan["execution_plan_digest"],
         "approval_status": "pending_human_approval",
     }
+
+
+def _valid_execution_projection_binding(value: Any) -> bool:
+    required = {
+        "combined_projection_digest",
+        "locked_plan_digest",
+        "scientific_manifest_digest",
+        "source_evidence_digest",
+        "source_artifact_hashes",
+        "inner_projection_source_evidence_digest",
+        "overhead_mapping_digest",
+        "overhead_measurement_digest",
+        "price_input_digest",
+        "source_git_commits",
+        "selected_mode",
+        "runtime_range",
+        "cost_range",
+    }
+    if not isinstance(value, dict) or set(value) != required:
+        return False
+    digests = [
+        value.get("combined_projection_digest"),
+        value.get("locked_plan_digest"),
+        value.get("scientific_manifest_digest"),
+        value.get("source_evidence_digest"),
+        value.get("inner_projection_source_evidence_digest"),
+        value.get("overhead_mapping_digest"),
+        value.get("overhead_measurement_digest"),
+        value.get("price_input_digest"),
+    ]
+    if any(not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None for item in digests):
+        return False
+    commits = value.get("source_git_commits")
+    if (
+        not isinstance(commits, list)
+        or not commits
+        or commits != sorted(set(commits))
+        or any(not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{40}", item) is None for item in commits)
+    ):
+        return False
+    hashes = value.get("source_artifact_hashes")
+    if not isinstance(hashes, list) or not hashes or any(
+        not isinstance(item, str) or re.fullmatch(r"[0-9a-f]{64}", item) is None
+        for item in hashes
+    ):
+        return False
+    runtime = value.get("runtime_range")
+    if (
+        value.get("scientific_manifest_digest") != SCIENTIFIC_DIGEST
+        or value.get("selected_mode") not in MODES
+        or not isinstance(runtime, dict)
+        or set(runtime) != {"status", "point", "lower", "upper"}
+        or runtime.get("status") != "complete_total_elapsed_supported"
+        or any(
+            isinstance(runtime.get(key), bool)
+            or not isinstance(runtime.get(key), (int, float))
+            or runtime[key] <= 0
+            for key in ("point", "lower", "upper")
+        )
+        or not (runtime["lower"] <= runtime["point"] <= runtime["upper"])
+    ):
+        return False
+    cost = value.get("cost_range")
+    return (
+        isinstance(cost, dict)
+        and {"currency", "point", "lower", "upper", "price_per_hour", "vm_count", "billing_unit", "pricing_timestamp", "source"} == set(cost)
+        and all(
+            not isinstance(cost.get(key), bool)
+            and isinstance(cost.get(key), (int, float))
+            and cost[key] > 0
+            for key in ("point", "lower", "upper", "price_per_hour")
+        )
+        and isinstance(cost.get("vm_count"), int)
+        and cost["vm_count"] > 0
+        and all(isinstance(cost.get(key), str) and cost[key] for key in ("currency", "billing_unit", "pricing_timestamp", "source"))
+        and cost["lower"] <= cost["point"] <= cost["upper"]
+    )
 
 
 def execution_approval_guard(

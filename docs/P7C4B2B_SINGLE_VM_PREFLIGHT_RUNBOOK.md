@@ -78,6 +78,23 @@ Cost, GPU, and multi-VM elapsed remain pending until their required evidence is
 available. `propose-execution-plan` must fail closed while any of these timing
 components prevents a complete supported elapsed range.
 
+Once B2c has produced its validator-bound complete combined projection, the
+operator must pass that persisted artifact explicitly; B2b does not recompute an
+inner-only competing projection:
+
+```bash
+"$PYTHON" -m creditrep.experiments.p7c4b2b_cli propose-execution-plan \
+  --combined-projection "$COMBINED_PROJECTION" \
+  --mode cpu_parallel_2 \
+  --execution-plan-output "$EXECUTION_PLAN"
+"$PYTHON" -m creditrep.experiments.p7c4b2b_cli validate-execution-plan \
+  --execution-plan "$EXECUTION_PLAN" \
+  --combined-projection "$COMBINED_PROJECTION"
+```
+
+This proposes only an unapproved plan. It is not the B2b inner-run
+authorization chain and it does not create effective authorization.
+
 ## Target operator commands (do not run on development machines)
 
 Fresh target execution requires a B2b-specific closed environment → proposal →

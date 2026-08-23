@@ -194,9 +194,24 @@ Planning and synthetic validation:
 .\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli run --execution-class synthetic_validation --mode cpu_parallel_1 --max-samples 2 --output <new-ignored-run-dir>
 .\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli resume --run-dir <run-dir>
 .\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli validate-artifacts --run-dir <run-dir>
-.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli project --run-dir <run-dir>
-.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli inspect-eligibility --run-dir <run-dir>
+.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli project --run-dir <outer-p1> --run-dir <outer-p2> --inner-run <inner-p1> --inner-run <inner-p2> --overhead-mapping <validated-overhead.json> --price-input <typed-price.json> --output <combined-projection.json>
+.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2c_cli inspect-eligibility --combined-projection <combined-projection.json>
 ```
+
+`project --output` atomically persists the exact combined projection printed to
+stdout. A complete projection carries a self-digest and binds the combined outer
+evidence, validator-bound inner evidence, overhead mapping and measurement,
+typed price identity, selected mode, locked plan, and complete source-commit
+set. It is the only accepted runtime/cost input for the execution-plan CLI.
+
+```powershell
+.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2b_cli propose-execution-plan --combined-projection <combined-projection.json> --mode cpu_parallel_2 --execution-plan-output <execution-plan.json>
+.\.venv\Scripts\python.exe -m creditrep.experiments.p7c4b2b_cli validate-execution-plan --execution-plan <execution-plan.json> --combined-projection <combined-projection.json>
+```
+
+The B2b CLI rejects inner-run reprojection for this operator transition. The
+execution plan remains a pending-human-approval artifact and is not an
+authorization or execution command.
 
 A target command requires separate `--target-environment`,
 `--authorization-proposal` and `--effective-authorization` artifacts validated

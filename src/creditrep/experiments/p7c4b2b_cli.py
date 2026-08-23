@@ -4,7 +4,9 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
+from uuid import uuid4
 
 from creditrep.config.loader import sha256_canonical
 from creditrep.datasets.registry import find_repo_root
@@ -25,8 +27,13 @@ from creditrep.protocols.p7c4b2b import (
     project,
     proposed_execution_plan,
     ram_feasibility,
+    validate_execution_plan,
     validate_machine,
     validate_plan,
+)
+from creditrep.protocols.p7c4b2c import (
+    execution_plan_binding_from_combined_projection,
+    validate_combined_execution_projection,
 )
 from creditrep.protocols.p7c4b2b_authorization import (
     create_effective_authorization,
@@ -58,6 +65,22 @@ def _utc() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _atomic_create_json(path: Path, value: dict) -> None:
+    if path.exists():
+        raise PreflightError("artifact_namespace_already_exists")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -78,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
             "validate-artifacts",
             "project",
             "propose-execution-plan",
+            "validate-execution-plan",
         ),
     )
     parser.add_argument(
@@ -101,6 +125,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target-environment", type=Path)
     parser.add_argument("--authorization-proposal", type=Path)
     parser.add_argument("--effective-authorization", type=Path)
+    parser.add_argument("--combined-projection", type=Path)
+    parser.add_argument("--execution-plan", type=Path)
+    parser.add_argument("--execution-plan-output", type=Path)
     parser.add_argument("--run-id")
     parser.add_argument("--operator-identity")
     parser.add_argument("--operator-approval")
@@ -233,6 +260,50 @@ def main(argv: list[str] | None = None) -> int:
             report = validate_artifacts(args.output_dir)
             _print(report)
             return EXIT_OK if report["valid"] else EXIT_VALIDATION
+        if args.command == "validate-execution-plan":
+            plan_value = _read(args.execution_plan, "execution_plan_missing")
+            report = validate_execution_plan(plan_value)
+            if args.combined_projection:
+                projection = _read(
+                    args.combined_projection, "combined_projection_missing"
+                )
+                projection_report = validate_combined_execution_projection(projection)
+                binding = projection_report.get("execution_plan_binding")
+                if (
+                    projection_report["valid"] is not True
+                    or plan_value.get("execution_projection_binding") != binding
+                ):
+                    raise PreflightError("combined_projection_binding_mismatch")
+            _print(report)
+            return EXIT_OK
+        if args.command == "propose-execution-plan" and args.combined_projection:
+            if args.input_run or args.output_dir:
+                raise PreflightError("combined_projection_input_conflict")
+            projection = _read(args.combined_projection, "combined_projection_missing")
+            projection_report = validate_combined_execution_projection(projection)
+            binding = execution_plan_binding_from_combined_projection(projection)
+            if projection_report["valid"] is not True or binding is None:
+                _print(projection_report)
+                return EXIT_VALIDATION
+            if args.mode != binding["selected_mode"]:
+                raise PreflightError("combined_projection_mode_mismatch")
+            value = proposed_execution_plan(
+                git_commit="",
+                preflight_plan_digest=binding["locked_plan_digest"],
+                evidence_digest=binding["source_evidence_digest"],
+                mode=args.mode,
+                runtime_range=binding["runtime_range"],
+                ram={"status": "machine_profile_required_for_execution_authorization"},
+                cost=binding["cost_range"],
+                execution_projection_binding=binding,
+            )
+            validate_execution_plan(value)
+            if args.execution_plan_output:
+                _atomic_create_json(args.execution_plan_output, value)
+            _print(value)
+            return EXIT_OK
+        if args.command == "propose-execution-plan":
+            raise PreflightError("combined_projection_required")
         if args.command in {"project", "propose-execution-plan"}:
             runs = args.input_run or ([args.output_dir] if args.output_dir else [])
             if not runs or any(not item.exists() for item in runs):
