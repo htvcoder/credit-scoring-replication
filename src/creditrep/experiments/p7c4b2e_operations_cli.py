@@ -554,6 +554,48 @@ def _measurement_expected_argv(
     ]
 
 
+def _expected_operational_log_path(
+    *, working_directory: Path, execution_stage: str, systemd_unit: str
+) -> Path:
+    reported_unit = _expected_systemd_reported_unit(execution_stage, systemd_unit)
+    return (
+        working_directory.resolve()
+        / "artifacts"
+        / "p7c4b2e-operations"
+        / f"{reported_unit}.log"
+    )
+
+
+def _prepare_operational_log_parent(record: dict[str, Any]) -> None:
+    """Create only the validated canonical log leaf directory, then revalidate."""
+    stage = record.get("execution_stage")
+    working = Path(record.get("working_directory", ""))
+    log = Path(record.get("log_path", ""))
+    expected_log = _expected_operational_log_path(
+        working_directory=working, execution_stage=stage,
+        systemd_unit=record.get("systemd_unit", ""),
+    )
+    parent = expected_log.parent
+    artifacts = working.resolve() / "artifacts"
+    if log.resolve() != expected_log or parent.parent != artifacts:
+        raise OperationsError("operational_log_path_invalid")
+    try:
+        if not artifacts.is_dir() or artifacts.is_symlink():
+            raise OperationsError("operational_log_parent_unsafe")
+        if parent.exists():
+            if not parent.is_dir() or parent.is_symlink():
+                raise OperationsError("operational_log_parent_unsafe")
+        else:
+            parent.mkdir()
+        if not parent.is_dir() or parent.is_symlink() or parent.resolve() != artifacts / parent.name:
+            raise OperationsError("operational_log_parent_unsafe")
+        if log.is_symlink() or (log.exists() and not log.is_file()):
+            raise OperationsError("operational_log_object_unsafe")
+    except OSError as exc:
+        raise OperationsError("operational_log_parent_preparation_failed") from exc
+    _hardened_submission_stage(record)
+
+
 def _atomic_create(path: Path, value: dict[str, Any]) -> None:
     if path.exists():
         raise OperationsError("operational_evidence_collision")
@@ -711,7 +753,6 @@ def create_launch_record(
         if (
             resolved_paths["python"] != resolved_paths["expected_python"]
             or output_path.name != authorization.get("run_id")
-            or log_file_path.name != f"{authorization.get('run_id')}.log"
         ):
             raise OperationsError("operational_working_directory_mismatch")
         if (
@@ -720,6 +761,12 @@ def create_launch_record(
             or authorization.get("run_id") not in unit
         ):
             raise OperationsError("systemd_unit_mismatch")
+        if resolved_paths["log"] != _expected_operational_log_path(
+            working_directory=resolved_paths["working"],
+            execution_stage=execution_stage,
+            systemd_unit=unit,
+        ):
+            raise OperationsError("operational_log_path_invalid")
         runner_command = argv[3] if len(argv) >= 4 else None
         expected_argv = [
             python_executable,
@@ -812,7 +859,7 @@ def create_launch_record(
         expected_log_path = (
             resolved_paths["working"]
             / "artifacts"
-            / "p7c4b2c-operations"
+            / "p7c4b2e-operations"
             / f"{unit}.log"
         )
         if (
@@ -917,7 +964,11 @@ def create_launch_record(
                 or any(".." in path.parts for path in paths.values()) or output_path.is_symlink()):
             raise OperationsError("operational_working_directory_mismatch")
         resolved_paths = _resolved_operational_paths(paths)
-        expected_log = resolved_paths["working"] / "artifacts" / "p7c4b2e-operations" / f"{unit}.log"
+        expected_log = _expected_operational_log_path(
+            working_directory=resolved_paths["working"],
+            execution_stage=execution_stage,
+            systemd_unit=unit,
+        )
         if (resolved_paths["python"] != resolved_paths["expected_python"]
                 or resolved_paths["output"] != resolved_paths["authorized_output"]
                 or resolved_paths["log"] != expected_log
@@ -1134,7 +1185,7 @@ def _validate_outer_launch(
         expected_log_path = (
             resolved["working"]
             / "artifacts"
-            / "p7c4b2c-operations"
+            / "p7c4b2e-operations"
             / f"{record.get('systemd_unit')}.log"
         )
         if (
@@ -1294,7 +1345,11 @@ def _validate_measurement_launch(
             raise OperationsError("operational_working_directory_mismatch")
         resolved = _resolved_operational_paths(path_map)
         expected_unit = f"p7c4b2-overhead-{mode.replace('cpu_parallel_', 'p')}-{record['run_id']}.service"
-        expected_log = resolved["working"] / "artifacts" / "p7c4b2e-operations" / f"{expected_unit}.log"
+        expected_log = _expected_operational_log_path(
+            working_directory=resolved["working"],
+            execution_stage="target-overhead-measurement",
+            systemd_unit=expected_unit,
+        )
         if (record.get("mode") != mode or record.get("task_ids") != task_ids
                 or record.get("task_set_digest") != task_set_digest
                 or record.get("resource_policy") != resource_policy
@@ -1431,7 +1486,11 @@ def _validate_b2b_launch(
             resolved["python"] != resolved["expected_python"]
             or resolved["output"] != resolved["authorized_output"]
             or record.get("run_id") != output_path.name
-            or log_path.name != f"{record.get('run_id')}.log"
+            or resolved["log"] != _expected_operational_log_path(
+                working_directory=resolved["working"],
+                execution_stage="target-inner-preflight",
+                systemd_unit=record["systemd_unit"],
+            )
         ):
             raise OperationsError("operational_identity_mismatch")
         resolved["output"].relative_to(resolved["output_root"])
@@ -1846,6 +1905,7 @@ def submit_systemd_run(
         *record["argv"],
     ]
     _assert_original_unit_inactive(record)
+    _prepare_operational_log_parent(record)
     _create_submission_attempt(launch_record_path)
     previous_sighup = None
     if hasattr(signal, "SIGHUP"):

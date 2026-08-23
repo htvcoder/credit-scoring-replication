@@ -385,8 +385,21 @@ def _typed_inner_launch(
     unit=None,
 ):
     commit = "b" * 40
+    if working_directory == "/srv/repo":
+        fixture_repo = tmp_path / "repo"
+        working_directory = str(fixture_repo)
+        python_executable = str(fixture_repo / ".venv" / "bin" / "python")
+        output_directory = str(
+            fixture_repo / "artifacts" / "p7c4b2b-compute-preflight" / run_id
+        )
+        (fixture_repo / ".venv" / "bin").mkdir(parents=True)
+        (fixture_repo / "artifacts" / "p7c4b2b-compute-preflight").mkdir(parents=True)
     authorized_output_directory = authorized_output_directory or output_directory
-    log_path = log_path or f"/secure/{run_id}.log"
+    unit = unit or f"p7c4b2b-inner-p1-{run_id}"
+    log_path = log_path or (
+        f"{working_directory.rstrip('/')}"
+        f"/artifacts/p7c4b2e-operations/{unit}.service.log"
+    )
 
     def typed(value, field):
         encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
@@ -465,7 +478,7 @@ def _typed_inner_launch(
         environment_path=environment,
         proposal_path=proposal,
         machine_profile_path=profile,
-        unit=unit or f"p7c4b2b-inner-p1-{run_id}",
+        unit=unit,
         argv=argv,
         working_directory=working_directory,
         python_executable=python_executable,
@@ -975,7 +988,7 @@ def _typed_outer_launch(
         python_executable=str(python),
         output_directory=str(output),
         log_path=str(
-            repo / "artifacts" / "p7c4b2c-operations" / f"{selected_unit}.log"
+            repo / "artifacts" / "p7c4b2e-operations" / f"{selected_unit}.log"
         ),
         execution_stage="target-outer-projection-preflight",
         resume_of_launch_record_path=original_launch_path,
@@ -2710,3 +2723,98 @@ def test_measurement_submission_result_is_durable_and_receipt_is_outcome_only(tm
     assert receipt["evidence_scope"] == "submission_outcome_only_not_compute_success"
     assert "compute_success" not in receipt
     assert receipt["submission_result_digest"] == result["result_digest"]
+
+
+def _submit_outer_fixture(tmp_path, monkeypatch, *, existing_log_parent):
+    launch_path, receipt_path, launch, _argv = _typed_outer_launch(tmp_path)
+    log_parent = Path(launch["log_path"]).parent
+    if existing_log_parent:
+        log_parent.mkdir()
+    assert log_parent.exists() is existing_log_parent
+    create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    real_attempt = operations._create_submission_attempt
+    attempt_observation = {}
+
+    def observed_attempt(path):
+        attempt_observation["parent_ready"] = log_parent.is_dir() and not log_parent.is_symlink()
+        return real_attempt(path)
+
+    real_run = subprocess.run
+    invocation = "2" * 32
+
+    def fake_run(command, *args, **kwargs):
+        if command and command[0] == "systemd-run":
+            return subprocess.CompletedProcess(
+                command, 0,
+                stdout=(f"Running as unit: {launch['systemd_unit']}; invocation ID: {invocation}\n").encode(),
+                stderr=b"",
+            )
+        return real_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(operations, "_create_submission_attempt", observed_attempt)
+    monkeypatch.setattr(operations.subprocess, "run", fake_run)
+    result = operations.submit_systemd_run(
+        result_path=tmp_path / "result.json", launch_record_path=launch_path,
+        stdout_path=tmp_path / "stdout", stderr_path=tmp_path / "stderr",
+        exit_code_path=tmp_path / "exit-code",
+    )
+    return launch_path, log_parent, attempt_observation, result
+
+
+@pytest.mark.parametrize("existing_log_parent", [False, True])
+def test_log_parent_is_ready_before_one_shot_attempt(tmp_path, monkeypatch, existing_log_parent):
+    launch_path, log_parent, observed, result = _submit_outer_fixture(
+        tmp_path, monkeypatch, existing_log_parent=existing_log_parent
+    )
+    assert observed == {"parent_ready": True}
+    assert log_parent.is_dir()
+    assert operations._submission_attempt_path(launch_path).is_file()
+    assert result["submission_state"] == "submitted"
+
+
+def test_log_parent_creation_failure_does_not_consume_attempt(tmp_path, monkeypatch):
+    launch_path, receipt_path, launch, _argv = _typed_outer_launch(tmp_path)
+    create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    log_parent = Path(launch["log_path"]).parent
+    real_mkdir = Path.mkdir
+
+    def fail_target(path, *args, **kwargs):
+        if path == log_parent:
+            raise PermissionError("denied")
+        return real_mkdir(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "mkdir", fail_target)
+    with pytest.raises(OperationsError, match="operational_log_parent_preparation_failed"):
+        operations.submit_systemd_run(
+            result_path=tmp_path / "result.json", launch_record_path=launch_path,
+            stdout_path=tmp_path / "stdout", stderr_path=tmp_path / "stderr",
+            exit_code_path=tmp_path / "exit-code",
+        )
+    assert not operations._submission_attempt_path(launch_path).exists()
+
+
+def test_log_parent_symlink_escape_is_rejected_before_attempt(tmp_path, monkeypatch):
+    launch_path, receipt_path, launch, _argv = _typed_outer_launch(tmp_path)
+    create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    log_parent = Path(launch["log_path"]).parent
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    _directory_alias(log_parent, outside)
+    with pytest.raises(OperationsError):
+        operations.submit_systemd_run(
+            result_path=tmp_path / "result.json", launch_record_path=launch_path,
+            stdout_path=tmp_path / "stdout", stderr_path=tmp_path / "stderr",
+            exit_code_path=tmp_path / "exit-code",
+        )
+    assert not operations._submission_attempt_path(launch_path).exists()
+
+
+def test_unexpected_log_path_is_rejected_before_attempt(tmp_path, monkeypatch):
+    launch_path, receipt_path, launch, _argv = _typed_outer_launch(tmp_path)
+    launch["log_path"] = str(Path(launch["working_directory"]) / "artifacts" / "wrong.log")
+    launch["resolved_log_path"] = str(Path(launch["log_path"]).resolve())
+    launch["record_digest"] = operations._record_digest(launch, "record_digest")
+    launch_path.write_text(json.dumps(launch), encoding="utf-8")
+    with pytest.raises(OperationsError):
+        create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    assert not operations._submission_attempt_path(launch_path).exists()
