@@ -994,8 +994,6 @@ def validate_combined_projection_identity(
         for value in source_shas
     ):
         codes.append("git_provenance_mismatch")
-    elif len(set(source_shas)) != 1:
-        codes.append("mixed_source_git_commit")
     for values, code in (
         (run_ids, "outer_run_identity_collision"),
         (output_paths, "outer_output_identity_collision"),
@@ -1016,7 +1014,16 @@ def validate_combined_projection_identity(
     return {
         "valid": not codes,
         "reason_codes": sorted(set(codes)),
-        "source_git_commit": source_shas[0] if source_shas and not codes else None,
+        # Source revisions record implementation provenance.  They need not be
+        # identical when every scientific identity above is independently
+        # locked and validated (the inner and outer plans are intentionally
+        # different protocol plans).  Consumers must retain the complete set
+        # rather than inventing one representative commit.
+        "source_git_commit": source_shas[0]
+        if len(set(source_shas)) == 1 and not codes
+        else None,
+        "source_git_commits": sorted(set(source_shas)) if not codes else [],
+        "scientific_identity_compatible": not codes,
         "outer_modes": sorted(value for value in outer_modes if isinstance(value, str)),
         "inner_modes": sorted(value for value in inner_modes if isinstance(value, str)),
     }
@@ -1086,6 +1093,19 @@ def overhead_measurement_digest(value: dict[str, Any]) -> str:
     return sha256_canonical({key: item for key, item in value.items() if key != "measurement_digest"})
 
 
+def _valid_git_commit_set(value: Any) -> bool:
+    """Require a non-empty canonical set rather than a representative SHA."""
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(
+            isinstance(item, str) and re.fullmatch(r"[0-9a-f]{40}", item)
+            for item in value
+        )
+        and value == sorted(set(value))
+    )
+
+
 def derive_overhead_mapping(
     measurement: dict[str, Any], *, artifact_validation: dict[str, Any],
     plan: dict[str, Any], inner_projection: dict[str, Any] | None,
@@ -1099,11 +1119,27 @@ def derive_overhead_mapping(
         "observed_event_overhead_seconds", "excluded_non_additive_components",
         "run_evidence_digest", "measurement_digest",
     }
+    source_commits = artifact_validation.get("source_git_commits")
+    if source_commits is None:
+        source_commit = artifact_validation.get("source_git_commit")
+        source_commits = [source_commit] if source_commit is not None else []
     references = sorted([*artifact_validation.get("source_artifact_hashes", []), *((inner_projection or {}).get("source_artifact_hashes", []))])
     counts = measurement.get("observed_event_counts") if isinstance(measurement, dict) else None
     observed = measurement.get("observed_event_overhead_seconds") if isinstance(measurement, dict) else None
     valid = (
-        isinstance(measurement, dict) and set(measurement) == required
+        isinstance(artifact_validation, dict)
+        and artifact_validation.get("valid") is True
+        and _valid_git_commit_set(source_commits)
+        and isinstance(artifact_validation.get("source_artifact_hashes"), list)
+        and bool(artifact_validation["source_artifact_hashes"])
+        and all(_digest(item) for item in artifact_validation["source_artifact_hashes"])
+        and _validated_inner_elapsed(
+            inner_projection,
+            measurement.get("selected_mode") if isinstance(measurement, dict) else None,
+        )
+        is not None
+        and isinstance(measurement, dict)
+        and set(measurement) == required
         and measurement.get("schema_version") == 2
         and measurement.get("artifact_type") == "p7c4b2_clean_orchestration_io_measurement"
         and isinstance(measurement.get("implementation_git_commit"), str)
@@ -1131,7 +1167,7 @@ def derive_overhead_mapping(
     projected = sum(rates[key] * OVERHEAD_EVENT_COUNTS[key] for key in OVERHEAD_EVENT_COUNTS)
     value = {
         "schema_version": 2, "artifact_type": "p7c4b2_outer_projection_overhead",
-        "source_git_commit": artifact_validation["source_git_commit"], "locked_plan_digest": plan["plan_digest"],
+        "source_git_commits": source_commits, "locked_plan_digest": plan["plan_digest"],
         "selected_mode": measurement["selected_mode"], "method_identity": "bounded_clean_orchestration_io_event_rate_v2",
         "event_counts": OVERHEAD_EVENT_COUNTS, "event_overhead_seconds": {"canonical_orchestration_and_io": projected},
         "outer_refits_parallel": True, "measurement_digest": measurement["measurement_digest"],
@@ -1155,7 +1191,7 @@ def _validated_overhead_mapping(
     required = {
         "schema_version",
         "artifact_type",
-        "source_git_commit",
+        "source_git_commits",
         "locked_plan_digest",
         "selected_mode",
         "method_identity",
@@ -1202,10 +1238,9 @@ def _validated_overhead_mapping(
     if (
         value.get("schema_version") != 2
         or value.get("artifact_type") != "p7c4b2_outer_projection_overhead"
-        or not isinstance(value.get("source_git_commit"), str)
-        or re.fullmatch(r"[0-9a-f]{40}", value["source_git_commit"]) is None
-        or value.get("source_git_commit")
-        != artifact_validation.get("source_git_commit")
+        or exact_derivation is None
+        or value.get("source_git_commits")
+        != exact_derivation.get("source_git_commits")
         or value.get("locked_plan_digest") != plan.get("plan_digest")
         or value.get("selected_mode") not in MODES
         or value.get("method_identity") != "bounded_clean_orchestration_io_event_rate_v2"

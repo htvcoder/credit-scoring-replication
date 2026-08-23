@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import shutil
+from concurrent.futures import Future
+from queue import Queue
 from copy import deepcopy
 from pathlib import Path
 
@@ -16,7 +18,9 @@ from creditrep.experiments.p7c4b2c_preflight import (
     validate_resume_state,
 )
 from creditrep.experiments import p7c4b2c_preflight as outer_runner
+from creditrep.experiments import p7c4b2b_preflight as inner_runner
 from creditrep.experiments.p7c4b2c_cli import (
+    _combined_projection_report,
     _validated_inner_elapsed_projection,
     main as cli_main,
 )
@@ -26,7 +30,11 @@ from creditrep.protocols.p7c4b2b import (
     SCIENTIFIC_DIGEST as INNER_SCIENTIFIC_DIGEST,
     build_plan as build_inner_plan,
     machine_profile_digest,
+    project as project_inner,
+    proposed_execution_plan,
     projection_key_for_mode,
+    validate_execution_plan,
+    execution_approval_guard,
 )
 from creditrep.protocols.p7c4b2b_authorization import (
     APPROVAL_PHRASE as INNER_APPROVAL_PHRASE,
@@ -49,6 +57,13 @@ from creditrep.protocols.p7c4b2c import (
     validate_plan,
     validate_combined_projection_sources,
     validate_combined_projection_identity,
+    _validated_inner_elapsed,
+    _validated_overhead_mapping,
+    _validated_price_input,
+)
+from creditrep.protocols.p7c4b2d import (
+    render_authorization_proposal,
+    validate_authorization_proposal,
 )
 
 
@@ -79,6 +94,97 @@ def _read(path: Path):
 
 def _write(path: Path, value):
     path.write_text(json.dumps(value, sort_keys=True) + "\n", encoding="utf-8")
+
+
+class _ImmediateExecutor:
+    """Test-only ProcessPool replacement; executes the zero-compute adapter inline."""
+
+    def __init__(self, **_kwargs):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def submit(self, function, *args, **kwargs):
+        future = Future()
+        try:
+            future.set_result(function(*args, **kwargs))
+        except BaseException as exc:
+            future.set_exception(exc)
+        return future
+
+
+class _ImmediateProcess:
+    def __init__(self, *, target, args):
+        self._target, self._args = target, args
+        self.exitcode = None
+        self.pid = None
+
+    def start(self):
+        try:
+            self._target(*self._args)
+            self.exitcode = 0
+        except BaseException:
+            self.exitcode = 1
+            raise
+
+    def is_alive(self):
+        return False
+
+    def join(self, _timeout=None):
+        return None
+
+    def terminate(self):
+        self.exitcode = -1
+
+
+class _ImmediateProcessContext:
+    @staticmethod
+    def Queue():
+        return Queue()
+
+    Process = _ImmediateProcess
+
+
+def _inner_fixture_profile(commit: str):
+    value = {
+        "schema_version": 1,
+        "machine_role": "development_calibration_only",
+        "machine_id": "sanitized-machine",
+        "cloud_provider": "sanitized-provider",
+        "instance_type": "sanitized-type",
+        "os": "sanitized",
+        "cpu_model": "sanitized",
+        "physical_cores": 2,
+        "logical_cores": 4,
+        "ram_total_bytes": 32 * 1024**3,
+        "disk_free_bytes": 32 * 1024**3,
+        "python_executable": "sanitized-python",
+        "python_version": "3.11",
+        "dependency_fingerprint": "d" * 64,
+        "git_commit": commit,
+        "scientific_manifest_digest": INNER_SCIENTIFIC_DIGEST,
+        "dataset_fingerprints": INNER_DATASET_FINGERPRINTS,
+        "worker_limit": 2,
+        "threads_per_worker": 2,
+        "virtualization_power": "unknown",
+        "utc_captured": "2026-08-20T00:00:00Z",
+    }
+    value["profile_digest"] = machine_profile_digest(value)
+    return value
+
+
+def _zero_compute_outer_result(task, _root):
+    return {
+        "timings": {field: 0.0 for field in ADDITIVE_COMPONENTS},
+        "result": {"sanitized": True},
+        "preprocessing_identity": "sanitized_zero_compute_v1",
+        "input_identity": {"task_id": task["sample_id"], "sanitized": True},
+        "limitations": ["zero_compute_contract_fixture_non_scientific"],
+    }
 
 
 @pytest.mark.parametrize(
@@ -779,12 +885,6 @@ def _combined_identity_fixture():
     "mutation,reason",
     [
         (
-            lambda o, _i: o[1]["manifest"]["authorization_provenance"].__setitem__(
-                "git_commit", "e" * 40
-            ),
-            "mixed_source_git_commit",
-        ),
-        (
             lambda o, _i: o[1]["manifest"].__setitem__("mode", "cpu_parallel_1"),
             "outer_mode_scope_mismatch",
         ),
@@ -838,6 +938,16 @@ def test_combined_projection_identity_is_closed_world(mutation, reason):
     report = validate_combined_projection_identity(changed_outer, changed_inner, plan)
     assert report["valid"] is False
     assert reason in report["reason_codes"]
+
+
+def test_combined_projection_accepts_distinct_implementation_commits_when_scientific_identity_is_locked():
+    outer, inner, plan = _combined_identity_fixture()
+    outer[1]["manifest"]["authorization_provenance"]["git_commit"] = "e" * 40
+    report = validate_combined_projection_identity(outer, inner, plan)
+    assert report["valid"] is True
+    assert report["scientific_identity_compatible"] is True
+    assert report["source_git_commit"] is None
+    assert report["source_git_commits"] == ["a" * 40, "e" * 40]
 
 
 def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
@@ -903,6 +1013,7 @@ def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
     assert projection["scientific_projection_eligible"] is True
     assert projection["canonical_scientific_execution_authorized"] is False
 
+
     invalid = project_validated(
         records,
         plan,
@@ -926,7 +1037,7 @@ def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
     wrong_event["artifact_digest"] = overhead_artifact_digest(wrong_event)
     mutations.append(wrong_event)
     wrong_source = deepcopy(overhead)
-    wrong_source["source_git_commit"] = "e" * 40
+    wrong_source["source_git_commits"] = ["e" * 40]
     wrong_source["artifact_digest"] = overhead_artifact_digest(wrong_source)
     mutations.append(wrong_source)
     for numeric in (0.0, -1.0, float("nan"), float("inf")):
@@ -945,3 +1056,295 @@ def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
         )
         assert result["execution_plan_eligible"] is False
         assert "clean_overhead_measurement_missing" in result["reason_codes"]
+
+
+def test_derive_overhead_rejects_invalid_combined_context_before_publication():
+    plan = _plan()
+    records = _controlled_records(plan)
+    inner = {
+        "schema_version": 1, "artifact_type": "p7c4b2b_validated_inner_projection",
+        "valid_for_combination": True, "selected_mode": "cpu_parallel_2",
+        "conditional_elapsed_seconds": {"point": 100.0, "lower": 90.0, "upper": 110.0},
+        "source_evidence_digest": "a" * 64, "source_artifact_hashes": ["b" * 64],
+    }
+    measurement = {
+        "schema_version": 2, "artifact_type": "p7c4b2_clean_orchestration_io_measurement",
+        "measurement_run_directory": "/validated/overhead-run", "measurement_plan_digest": "9" * 64,
+        "implementation_git_commit": "9" * 40, "locked_scientific_plan_digest": plan["plan_digest"],
+        "selected_mode": "cpu_parallel_2", "measurement_boundary": "enclosing_external_orchestration_and_io_minus_excluded_primitive",
+        "measured_task_ids": [str(index) * 64 for index in range(1, 5)],
+        "observed_event_counts": {"inner_fit_overhead": 2, "outer_refit_overhead": 2},
+        "observed_event_overhead_seconds": {"inner_fit_overhead": 1.0, "outer_refit_overhead": 1.0},
+        "excluded_non_additive_components": ["preprocessing_elapsed_seconds", "model_fit_elapsed_seconds", "prediction_elapsed_seconds", "metric_elapsed_seconds", "artifact_write_elapsed_seconds", "other_measured_orchestration_elapsed_seconds", "worker_process_startup_elapsed_seconds", "task_dispatch_or_queue_elapsed_seconds", "measured_phase_elapsed_seconds", "bounded_observed_elapsed_over_ideal_capacity_seconds"],
+        "run_evidence_digest": "8" * 64,
+    }
+    measurement["measured_task_set_digest"] = sha256_canonical(sorted(measurement["measured_task_ids"]))
+    measurement["measurement_digest"] = overhead_measurement_digest(measurement)
+    invalid = {"valid": False, "evidence_digest": sha256_canonical(records), "source_git_commits": ["d" * 40], "source_artifact_hashes": ["e" * 64]}
+    with pytest.raises(P7C4B2CError, match="invalid_clean_overhead_measurement"):
+        derive_overhead_mapping(measurement, artifact_validation=invalid, plan=plan, inner_projection=inner)
+
+
+def test_sanitized_historical_chain_reaches_non_effective_authorization_boundary(
+    tmp_path, monkeypatch
+):
+    corpus = _read(Path("tests/fixtures/phase7/historical_chain.json"))
+    outer_plan = _plan()
+    inner_plan = build_inner_plan(
+        load_manifest("configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml")
+    )
+    monkeypatch.setattr(
+        inner_runner, "get_context", lambda _method: _ImmediateProcessContext()
+    )
+    inner_directories = []
+    for index, mode in enumerate(corpus["inner_modes"]):
+        directory = (
+            tmp_path
+            / inner_runner.ARTIFACT_ROOT
+            / f"sanitized-inner-p{index + 1}"
+        )
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        fixture_profile = _inner_fixture_profile(
+            corpus["source_git_commits"][index]
+        )
+        result = inner_runner.run(
+            inner_plan,
+            fixture_profile,
+            directory,
+            mode=mode,
+            repo_root=tmp_path,
+            fixture=True,
+            timeout_seconds=5,
+        )
+        for _attempt in range(3):
+            if result["validation"]["valid"]:
+                break
+            result = inner_runner.resume(
+                inner_plan,
+                fixture_profile,
+                directory,
+                mode=mode,
+                repo_root=tmp_path,
+                fixture=True,
+                timeout_seconds=5,
+            )
+        assert result["validation"]["valid"] is True, result["validation"]
+        report = inner_runner.validate_artifacts(directory)
+        assert report["valid"] is True
+        assert report["reason_codes"] == []
+        inner_directories.append((directory, report))
+
+    inner_records = [
+        _read(path)
+        for directory, _report in inner_directories
+        for path in sorted((directory / "fits").glob("*/result.json"))
+    ]
+    assert len(inner_records) == 108
+
+    monkeypatch.setattr(
+        outer_runner, "_workload_for_execution_class", lambda _value: _zero_compute_outer_result
+    )
+    monkeypatch.setattr(outer_runner, "ProcessPoolExecutor", _ImmediateExecutor)
+    outer_directories = []
+    for index, mode in enumerate(corpus["outer_modes"]):
+        directory = tmp_path / f"sanitized-outer-p{index + 1}"
+        result = run(
+            outer_plan,
+            directory,
+            execution_class="synthetic_validation",
+            mode=mode,
+        )
+        assert result["validation"]["valid"] is True
+        report = validate_artifacts(directory)
+        assert report["valid"] is True
+        assert report["reason_codes"] == []
+        outer_directories.append((directory, report))
+
+    outer_records = [
+        _read(path)
+        for directory, _report in outer_directories
+        for path in sorted((directory / "samples").glob("*/result.json"))
+    ]
+    assert len(outer_records) == 324
+    outer_reports = [
+        report for _directory, report in outer_directories
+    ]
+    source_report = validate_combined_projection_sources(
+        outer_records, outer_plan, outer_reports
+    )
+    assert source_report["valid"] is True
+
+    outer_entries, inner_entries, identity_plan = _combined_identity_fixture()
+    outer_entries[1]["manifest"]["authorization_provenance"]["git_commit"] = corpus[
+        "source_git_commits"
+    ][1]
+    identity = validate_combined_projection_identity(
+        outer_entries, inner_entries, identity_plan
+    )
+    assert identity["valid"] is True
+    assert identity["scientific_identity_compatible"] is True
+
+    raw_inner = project_inner(
+        inner_records, evidence_scope=corpus["evidence_scope"]
+    )
+    hours, bounds = _validated_inner_elapsed_projection(
+        raw_inner, corpus["selected_mode"]
+    )
+    inner_hashes = ["6" * 64, "7" * 64]
+    inner_projection = {
+        "schema_version": 1,
+        "artifact_type": "p7c4b2b_validated_inner_projection",
+        "valid_for_combination": True,
+        "selected_mode": corpus["selected_mode"],
+        "conditional_elapsed_seconds": {
+            "point": float(hours["point"]) * 3600,
+            "lower": float(min(bounds)) * 3600,
+            "upper": float(max(bounds)) * 3600,
+        },
+        "source_evidence_digest": sha256_canonical(
+            {"source_artifact_hashes": inner_hashes}
+        ),
+        "source_artifact_hashes": inner_hashes,
+    }
+    assert _validated_inner_elapsed(
+        inner_projection, corpus["selected_mode"]
+    ) is not None
+
+    combined = _combined_projection_report(source_report, identity, outer_plan)
+    assert combined["source_git_commit"] is None
+    assert combined["source_git_commits"] == identity["source_git_commits"]
+    measurement = {
+        "schema_version": 2,
+        "artifact_type": "p7c4b2_clean_orchestration_io_measurement",
+        "measurement_run_directory": "/sanitized/overhead-p2",
+        "measurement_plan_digest": "8" * 64,
+        "implementation_git_commit": corpus["source_git_commits"][-1],
+        "locked_scientific_plan_digest": outer_plan["plan_digest"],
+        "selected_mode": corpus["selected_mode"],
+        "measurement_boundary": "enclosing_external_orchestration_and_io_minus_excluded_primitive",
+        "measured_task_ids": [str(index) * 64 for index in range(1, 5)],
+        "observed_event_counts": {"inner_fit_overhead": 2, "outer_refit_overhead": 2},
+        "observed_event_overhead_seconds": {"inner_fit_overhead": 0.001, "outer_refit_overhead": 0.001},
+        "excluded_non_additive_components": ["preprocessing_elapsed_seconds", "model_fit_elapsed_seconds", "prediction_elapsed_seconds", "metric_elapsed_seconds", "artifact_write_elapsed_seconds", "other_measured_orchestration_elapsed_seconds", "worker_process_startup_elapsed_seconds", "task_dispatch_or_queue_elapsed_seconds", "measured_phase_elapsed_seconds", "bounded_observed_elapsed_over_ideal_capacity_seconds"],
+        "run_evidence_digest": "9" * 64,
+    }
+    measurement["measured_task_set_digest"] = sha256_canonical(
+        sorted(measurement["measured_task_ids"])
+    )
+    measurement["measurement_digest"] = overhead_measurement_digest(measurement)
+    mapping = derive_overhead_mapping(
+        measurement,
+        artifact_validation=combined,
+        plan=outer_plan,
+        inner_projection=inner_projection,
+    )
+    assert _validated_overhead_mapping(
+        mapping,
+        artifact_validation=combined,
+        plan=outer_plan,
+        inner_projection=inner_projection,
+    ) is not None
+    assert _validated_price_input(corpus["price"]) == corpus["price"]
+
+    projection = project_validated(
+        outer_records,
+        outer_plan,
+        artifact_validation=combined,
+        execution_class="target_preflight",
+        inner_projection=inner_projection,
+        overhead_mapping=mapping,
+        price_input=corpus["price"],
+    )
+    assert projection["execution_plan_eligible"] is True
+    assert projection["reason_codes"] == []
+    assert projection["canonical_scientific_execution_authorized"] is False
+
+    execution_plan = proposed_execution_plan(
+        git_commit="a" * 40,
+        preflight_plan_digest=outer_plan["plan_digest"],
+        evidence_digest=combined["evidence_digest"],
+        mode=corpus["selected_mode"],
+        runtime_range={"status": "complete_total_elapsed_supported", **projection["total_canonical_elapsed_seconds"]},
+        ram={"status": "review_required"},
+        cost=projection["cost_projection"],
+    )
+    assert validate_execution_plan(execution_plan)["valid"] is True
+    assert execution_approval_guard(execution_plan, None)["authorized"] is False
+
+    environment = {
+        "execution_mode": corpus["selected_mode"],
+        "expected_git_commit": "a" * 40,
+        "environment_digest": "b" * 64,
+        "locked_runtime_inputs_digest": "c" * 64,
+        "vm_count": 1,
+        "maximum_runtime_hours": 1.0,
+        "maximum_monetary_budget": "1.0",
+        "hourly_price": "0.26",
+        "currency": "USD",
+        "output_directory": "artifacts/sanitized-never-created",
+        "disk_policy": "p7c4b2d-v1-5GiB-static-canary-output-and-quarantine-margin",
+        "evidence_observed_at": "2026-08-21T17:52:08Z",
+    }
+    authorization_proposal = render_authorization_proposal(
+        outer_plan,
+        environment,
+        execution_stage="target_canary",
+        expiry=None,
+    )
+    proposal_report = validate_authorization_proposal(
+        authorization_proposal, outer_plan, environment
+    )
+    assert proposal_report["valid"] is True
+    assert proposal_report["authorization_effective"] is False
+
+    readiness = {
+        "source_validation": True,
+        "scientific_identity_compatible": True,
+        "inner_projection_valid": True,
+        "overhead_mapping_valid": True,
+        "price_valid": True,
+        "projection_valid": True,
+        "execution_plan_eligible": True,
+        "execution_plan_proposal_valid": True,
+        "authorization_proposal_valid": True,
+        "canonical_scientific_execution_authorized": False,
+        "blockers": [],
+    }
+    assert readiness["blockers"] == []
+
+    inner_negative = tmp_path / "inner-negative-missing-marker" / inner_directories[0][0].name
+    shutil.copytree(inner_directories[0][0], inner_negative)
+    (inner_negative / "COMPLETED.json").unlink()
+    assert inner_runner.validate_artifacts(inner_negative)["valid"] is False
+
+    inner_negative = tmp_path / "inner-negative-missing-result" / inner_directories[0][0].name
+    shutil.copytree(inner_directories[0][0], inner_negative)
+    next((inner_negative / "fits").glob("*/result.json")).unlink()
+    assert inner_runner.validate_artifacts(inner_negative)["valid"] is False
+
+    inner_negative = tmp_path / "inner-negative-mode" / inner_directories[0][0].name
+    shutil.copytree(inner_directories[0][0], inner_negative)
+    changed = _read(inner_negative / "run_manifest.json")
+    changed["mode"] = "cpu_parallel_2"
+    _write(inner_negative / "run_manifest.json", changed)
+    assert inner_runner.validate_artifacts(inner_negative)["valid"] is False
+
+    outer_negative = tmp_path / "outer-negative-missing-marker" / outer_directories[0][0].name
+    shutil.copytree(outer_directories[0][0], outer_negative)
+    (outer_negative / "COMPLETED.json").unlink()
+    assert validate_artifacts(outer_negative)["valid"] is False
+
+    outer_negative = tmp_path / "outer-negative-tampered-result" / outer_directories[0][0].name
+    shutil.copytree(outer_directories[0][0], outer_negative)
+    changed_path = next((outer_negative / "samples").glob("*/result.json"))
+    changed = _read(changed_path)
+    changed["plan_digest"] = "0" * 64
+    _write(changed_path, changed)
+    assert validate_artifacts(outer_negative)["valid"] is False
+
+    outer_negative = tmp_path / "outer-negative-execution-class" / outer_directories[0][0].name
+    shutil.copytree(outer_directories[0][0], outer_negative)
+    changed = _read(outer_negative / "manifest.json")
+    changed["execution_class"] = "target_preflight"
+    _write(outer_negative / "manifest.json", changed)
+    assert validate_artifacts(outer_negative)["valid"] is False

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "artifact_type": "phase7_sanitized_historical_shape",
+  "description": "Minimal non-target identities mirroring the accepted inner P1/P2, outer P1/P2, bounded P2 overhead, and reviewed price relationships.",
+  "source_git_commits": [
+    "1111111111111111111111111111111111111111",
+    "2222222222222222222222222222222222222222",
+    "3333333333333333333333333333333333333333"
+  ],
+  "inner_modes": ["cpu_parallel_1", "cpu_parallel_2"],
+  "outer_modes": ["cpu_parallel_1", "cpu_parallel_2"],
+  "selected_mode": "cpu_parallel_2",
+  "evidence_scope": "target_single_vm_measured",
+  "price": {
+    "price_per_hour": 0.26,
+    "currency": "USD",
+    "billing_unit": "vm_hour",
+    "pricing_timestamp": "2026-08-21T17:52:08Z",
+    "source": "sanitized-operator-observed-price",
+    "vm_count": 1
+  }
+}

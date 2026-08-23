@@ -45,6 +45,7 @@ from creditrep.protocols.p7c4b2b import (
 from creditrep.protocols.p7c4b2a import load_manifest
 from creditrep.protocols.p7c4b2c import (
     P7C4B2CError,
+    _validated_overhead_mapping,
     build_plan,
     derive_overhead_mapping,
     project_validated,
@@ -106,6 +107,26 @@ def _validated_inner_elapsed_projection(
     ):
         raise P7C4B2CError("inner_projection_incomplete")
     return hours, bounds
+
+
+def _combined_projection_report(
+    task_report: dict, identity_report: dict, plan: dict
+) -> dict:
+    """Retain the complete validated provenance identity for consumers."""
+    return {
+        **task_report,
+        "valid": task_report["valid"] and identity_report["valid"],
+        "reason_codes": sorted(
+            set(task_report["reason_codes"] + identity_report["reason_codes"])
+        ),
+        "source_git_commit": identity_report.get("source_git_commit"),
+        "source_git_commits": identity_report.get("source_git_commits", []),
+        "scientific_identity_compatible": identity_report.get(
+            "scientific_identity_compatible"
+        )
+        is True,
+        "locked_plan_digest": plan.get("plan_digest"),
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -400,15 +421,9 @@ def main(argv: list[str] | None = None) -> int:
         identity_report = validate_combined_projection_identity(
             outer_entries, inner_entries, plans[0]
         )
-        combined_report = {
-            **task_report,
-            "valid": task_report["valid"] and identity_report["valid"],
-            "reason_codes": sorted(
-                set(task_report["reason_codes"] + identity_report["reason_codes"])
-            ),
-            "source_git_commit": identity_report.get("source_git_commit"),
-            "locked_plan_digest": plans[0].get("plan_digest"),
-        }
+        combined_report = _combined_projection_report(
+            task_report, identity_report, plans[0]
+        )
         if args.command == "derive-overhead":
             if not args.overhead_measurement_run:
                 parser.error("derive-overhead requires --overhead-measurement-run")
@@ -423,6 +438,16 @@ def main(argv: list[str] | None = None) -> int:
                 plan=plans[0],
                 inner_projection=inner_projection,
             )
+            if (
+                _validated_overhead_mapping(
+                    mapping,
+                    artifact_validation=combined_report,
+                    plan=plans[0],
+                    inner_projection=inner_projection,
+                )
+                is None
+            ):
+                raise P7C4B2CError("derived_overhead_mapping_invalid")
             if args.output:
                 if args.output.exists():
                     raise P7C4B2CError("output_collision")

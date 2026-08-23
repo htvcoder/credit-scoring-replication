@@ -23,9 +23,12 @@ and outer source digests. Synthetic fixtures and hand-entered totals are invalid
 python -m creditrep.experiments.p7c4b2c_cli derive-overhead --selected-mode cpu_parallel_2 --run-dir <outer-p1> --run-dir <outer-p2> --inner-run <inner-p1> --inner-run <inner-p2> --overhead-measurement-run <validated-run> --output <candidate-overhead.json>
 ```
 
-The command validates a closed schema, Git SHA, plan digest, both modes, source
-digests, excluded non-additive fields, and measurement self-digest. It derives
+The command validates a closed schema, the complete source-Git-commit set, locked
+scientific identities, plan digest, both modes, source digests, excluded
+non-additive fields, and measurement self-digest. It derives
 `54000 * inner_rate + 270 * outer_rate`; it never authorizes scientific execution.
+It writes no mapping unless the combined evidence and validated inner projection
+are accepted by the same downstream mapping validator.
 
 ### Dedicated bounded target measurement
 
@@ -70,14 +73,16 @@ controls, per-task result/telemetry/completion evidence, `coverage.json`,
 created and an existing namespace is rejected. Resume is deliberately forbidden:
 with six tasks, a failed or partial run must receive a fresh authorization and
 run ID so runtime/provenance cannot be reset implicitly. B2d owns environment,
-proposal, effective authorization, and control validation. B2e/systemd is
-intentionally deferred to the next operations patch; target launch must wait
-for that separate review.
+proposal, effective authorization, and control validation. B2e owns the typed
+systemd launch/claim/attempt/capture/result/receipt boundary; a receipt remains
+submission-outcome evidence only, never compute-success evidence.
 
-Historical inner and outer source commits are validated against their own
-cross-compatible provenance. They are not compared with current HEAD. The new
-measurement separately binds its implementation HEAD, allowing the accepted
-`34feaa22064c1db60ff81e170194f1f8fdb99aa1` runs to remain usable.
+Historical inner and outer source commits are retained as a complete sorted
+provenance set, not collapsed to a synthetic SHA or compared with current HEAD.
+Cross-commit reuse is accepted only when each source validates and the locked
+scientific manifest, per-stage plan/task identities, mode scope, and bound
+environment/proposal/authorization identities all validate. The bounded
+measurement separately binds its implementation commit and locked outer plan.
 
 ## Audit and evidence boundary
 
