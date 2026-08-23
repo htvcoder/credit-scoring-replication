@@ -124,12 +124,21 @@ def test_outer_runbook_jq_argv_matches_exact_submitted_commands():
         "$OUT_P1",
         *expected_run[10:],
     ]
+    expected_measurement = [
+        "$PYTHON", "-m", "creditrep.experiments.p7c4b2c_cli",
+        "run-overhead-measurement", "--measurement-plan", "$MEASUREMENT_PLAN",
+        "--target-environment", "$MEASUREMENT_ENV", "--authorization-proposal",
+        "$MEASUREMENT_PROPOSAL", "--effective-authorization", "$MEASUREMENT_AUTH",
+        "--output", "$MEASUREMENT_OUT",
+    ]
     assert constructions == {
         "ARGV_P1": expected_run,
         "RESUME_ARGV_P1": expected_resume,
+        "MEASUREMENT_ARGV": expected_measurement,
     }
     runbook_text = OUTER_RUNBOOK.read_text(encoding="utf-8")
     assert runbook_text.count("submit-systemd-run --submission-result") == 2
+    assert runbook_text.count("submit-systemd-run \\") == 1
     assert "\nsystemd-run --user" not in runbook_text
     assert "systemctl --output=json" not in OUTER_RUNBOOK.read_text(encoding="utf-8")
 
@@ -137,6 +146,63 @@ def test_outer_runbook_jq_argv_matches_exact_submitted_commands():
 def _input(path, value):
     path.write_text(value, encoding="utf-8")
     return path
+
+
+def _typed_measurement_launch(tmp_path, monkeypatch, *, mode="cpu_parallel_2"):
+    from datetime import UTC, datetime, timedelta
+    from creditrep.protocols import p7c4b2d
+    from creditrep.protocols.p7c4b2_overhead_measurement import APPROVAL, build_plan
+    from creditrep.experiments.p7c4b2_overhead_measurement import (
+        create_authorization, create_environment, create_proposal,
+    )
+
+    repo = Path(__file__).parents[1].resolve()
+    head = subprocess.run(
+        ["git", "-c", f"safe.directory={repo.as_posix()}", "rev-parse", "HEAD"],
+        cwd=repo, capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    monkeypatch.setattr(operations, "_working_tree_git_head", lambda _path: head)
+    monkeypatch.setattr(
+        p7c4b2d, "normalize_target_output",
+        lambda namespace, _root: str(Path(namespace).resolve()),
+    )
+    output = repo / "artifacts" / f"measurement-{tmp_path.name}"
+    plan = build_plan(source_git_commit=head, scientific_plan_digest="b" * 64, selected_mode=mode)
+    environment = create_environment(plan, output_directory=output, machine_identity={
+        "provider": "test", "region": "test", "instance_type": "small",
+        "machine_id": "machine", "hourly_price": 1.0, "currency": "USD",
+        "platform_digest": "c" * 64,
+    })
+    proposal = create_proposal(plan, environment)
+    now = datetime.now(UTC)
+    authorization = create_authorization(
+        plan, environment, proposal, approval=APPROVAL,
+        created_utc=now.isoformat(), expires_utc=(now + timedelta(minutes=59)).isoformat(),
+    )
+    controls = tmp_path / "controls"
+    controls.mkdir()
+    plan_path = _input(controls / "plan.json", json.dumps(plan, sort_keys=True))
+    environment_path = _input(controls / "environment.json", json.dumps(environment, sort_keys=True))
+    proposal_path = _input(controls / "proposal.json", json.dumps(proposal, sort_keys=True))
+    authorization_path = _input(controls / "authorization.json", json.dumps(authorization, sort_keys=True))
+    unit = f"p7c4b2-overhead-p2-{output.name}.service" if mode.endswith("2") else f"p7c4b2-overhead-p1-{output.name}.service"
+    python = repo / ".venv" / "bin" / "python"
+    argv = operations._measurement_expected_argv(
+        python_executable=str(python), output_directory=str(output),
+        measurement_plan_path=plan_path, environment_path=environment_path,
+        proposal_path=proposal_path, authorization_path=authorization_path,
+    )
+    launch_path = tmp_path / "measurement-launch.json"
+    launch = create_launch_record(
+        record_path=launch_path, git_commit=head, operator_identity="operator",
+        authorization_path=authorization_path, environment_path=environment_path,
+        proposal_path=proposal_path, measurement_plan_path=plan_path, unit=unit,
+        argv=argv, working_directory=str(repo), python_executable=str(python),
+        output_directory=str(output),
+        log_path=str(repo / "artifacts" / "p7c4b2e-operations" / f"{unit}.log"),
+        execution_stage="target-overhead-measurement",
+    )
+    return launch_path, tmp_path / "measurement-receipt.json", launch
 
 
 def _launch(tmp_path):
@@ -2565,3 +2631,82 @@ def test_outer_resume_precheck_consumes_canonical_structural_resume_state(
     snapshot["MainPID"] = "0"
     result = resume_precheck(tmp_path, unit_snapshot=snapshot)
     assert result["valid"] is True
+
+
+def test_measurement_launch_is_closed_deep_validated_and_non_resumable(tmp_path, monkeypatch):
+    launch_path, _receipt, launch = _typed_measurement_launch(tmp_path, monkeypatch)
+    report = operations.validate_launch_record(launch_record_path=launch_path)
+    assert report["valid"] is True
+    assert launch["submission_state"] == "prepared_not_submitted"
+    assert launch["protocol_stage"] == "target_overhead_measurement"
+    assert launch["task_set_digest"] == operations._canonical_digest(launch["task_ids"])
+    assert "resume" not in launch["argv"]
+
+
+@pytest.mark.parametrize("mutation", [
+    lambda value: value.__setitem__("execution_stage", "target-inner-preflight"),
+    lambda value: value.__setitem__("protocol_stage", "wrong"),
+    lambda value: value.__setitem__("mode", "cpu_parallel_1"),
+    lambda value: value.__setitem__("task_set_digest", "0" * 64),
+    lambda value: value.__setitem__("resource_policy", {}),
+    lambda value: value.__setitem__("output_directory", value["output_directory"] + "-other"),
+    lambda value: value.__setitem__("python_executable", "/wrong/python"),
+    lambda value: value["argv"].append("--resume"),
+    lambda value: value.__setitem__("unknown", True),
+])
+def test_measurement_launch_rejects_redigested_semantic_mutation(tmp_path, monkeypatch, mutation):
+    launch_path, _receipt, launch = _typed_measurement_launch(tmp_path, monkeypatch)
+    mutation(launch)
+    launch["record_digest"] = operations._record_digest(launch, "record_digest")
+    launch_path.write_text(json.dumps(launch), encoding="utf-8")
+    with pytest.raises(Exception):
+        operations.validate_launch_record(launch_record_path=launch_path)
+
+
+def test_measurement_claim_is_exactly_once_and_binds_immutable_launch(tmp_path, monkeypatch):
+    launch_path, receipt_path, launch = _typed_measurement_launch(tmp_path, monkeypatch)
+    claim = create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    assert claim["submission_state"] == "claimed_not_submitted"
+    assert claim["launch_record_digest"] == launch["record_digest"]
+    with pytest.raises(Exception, match="duplicate_submission"):
+        create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    launch["mode"] = "cpu_parallel_1"
+    launch["record_digest"] = operations._record_digest(launch, "record_digest")
+    launch_path.write_text(json.dumps(launch), encoding="utf-8")
+    with pytest.raises(Exception):
+        operations._create_submission_attempt(launch_path)
+
+
+@pytest.mark.parametrize("exit_code", [0, 1])
+def test_measurement_submission_result_is_durable_and_receipt_is_outcome_only(tmp_path, monkeypatch, exit_code):
+    launch_path, receipt_path, launch = _typed_measurement_launch(tmp_path, monkeypatch)
+    create_submission_claim(launch_record_path=launch_path, receipt_path=receipt_path)
+    invocation = "1" * 32
+    stdout = (f"Running as unit: {launch['systemd_unit']}; invocation ID: {invocation}\n".encode() if exit_code == 0 else b"")
+    real_run = subprocess.run
+    def fake_run(command, *args, **kwargs):
+        if command and command[0] == "systemd-run":
+            return subprocess.CompletedProcess([], exit_code, stdout=stdout, stderr=b"failed\n" if exit_code else b"")
+        return real_run(command, *args, **kwargs)
+    monkeypatch.setattr(operations.subprocess, "run", fake_run)
+    result_path = tmp_path / "submission-result.json"
+    result = operations.submit_systemd_run(
+        result_path=result_path, launch_record_path=launch_path,
+        stdout_path=tmp_path / "stdout", stderr_path=tmp_path / "stderr",
+        exit_code_path=tmp_path / "exit-code",
+    )
+    assert result["submission_state"] == ("submitted" if exit_code == 0 else "submission_failed")
+    with pytest.raises(Exception, match="submission_already_attempted"):
+        operations.submit_systemd_run(
+            result_path=tmp_path / "second-result.json", launch_record_path=launch_path,
+            stdout_path=tmp_path / "stdout2", stderr_path=tmp_path / "stderr2",
+            exit_code_path=tmp_path / "exit-code2",
+        )
+    receipt = create_submission_receipt(
+        receipt_path=receipt_path, launch_record_path=launch_path,
+        unit_snapshot=None, systemd_run_exit_code=exit_code,
+        observed_unit=launch["systemd_unit"], submission_result_path=result_path,
+    )
+    assert receipt["evidence_scope"] == "submission_outcome_only_not_compute_success"
+    assert "compute_success" not in receipt
+    assert receipt["submission_result_digest"] == result["result_digest"]

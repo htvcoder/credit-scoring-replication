@@ -5,6 +5,80 @@ clean orchestration overhead. It does not authorize or report a target preflight
 canonical experiment, selected compute mode, execution plan, cost, or scientific
 result. Synthetic artifacts are pipeline-validation evidence only.
 
+## Clean orchestration/I/O closeout
+
+`aggregate_outer_refit_runtime_seconds` already sums measured preprocessing,
+fit, prediction, metric, in-worker serialization, and artifact writing. It is
+not an additional overhead source. Worker startup, dispatch/queue delay,
+measured wall-clock intervals, and capacity-loss observations are non-additive;
+they must never be added to the canonical projection.
+
+If a clean overhead term is needed, capture the smallest bounded target-only
+observation whose timer encloses only caller orchestration and artifact I/O,
+excluding all fit/refit work. It records separate positive seconds and counts
+for inner-fit and outer-refit events and binds the exact validator-passed inner
+and outer source digests. Synthetic fixtures and hand-entered totals are invalid.
+
+```powershell
+python -m creditrep.experiments.p7c4b2c_cli derive-overhead --selected-mode cpu_parallel_2 --run-dir <outer-p1> --run-dir <outer-p2> --inner-run <inner-p1> --inner-run <inner-p2> --overhead-measurement-run <validated-run> --output <candidate-overhead.json>
+```
+
+The command validates a closed schema, Git SHA, plan digest, both modes, source
+digests, excluded non-additive fields, and measurement self-digest. It derives
+`54000 * inner_rate + 270 * outer_rate`; it never authorizes scientific execution.
+
+### Dedicated bounded target measurement
+
+Existing P1/P2 runs cannot yield this value: their additive component timers
+already belong to measured fit/refit work, while phase elapsed, startup, queue,
+and capacity loss are non-additive. The dedicated execution stage is
+`target_overhead_measurement`, with approval
+`APPROVE_P7C4B2_TARGET_OVERHEAD_MEASUREMENT` and execution class
+`target_overhead_measurement`. It never carries scientific authorization.
+
+The deterministic plan contains six tasks: one warmup and two measured
+repetitions for each of `inner_fit_overhead` and `outer_refit_overhead`.
+Execution is sequential. The fixed resource policy is: six tasks maximum, one
+in flight, 30 seconds per task, 1 GiB aggregate RSS, 0.05 runtime hours, and
+0.10 maximum monetary budget. B2d rejects an hourly price whose worst-case
+runtime cost exceeds this budget; the runner checks elapsed cost before and
+after every task. It does not load datasets or invoke a fit/refit primitive.
+
+The inner replay executes B2b worker-envelope setup and result bookkeeping with
+`p7c4b2b_worker_orchestration_closed_noop_v1`. The outer replay executes B2c
+attempt/task-envelope identity and result bookkeeping with
+`p7c4b2c_task_orchestration_closed_noop_v1`. These are fixed internal adapters;
+the normal target-preflight mapping cannot select them and callers cannot
+supply a callable. The timer boundary is
+`enclosing_external_orchestration_and_io_minus_excluded_primitive`. Every task
+stores enclosing and excluded monotonic timestamps. The validator recomputes
+the difference and rejects non-finite, non-positive, inverted, mismatched, or
+warmup-contaminated evidence. The two event kinds remain separate.
+
+```powershell
+python -m creditrep.experiments.p7c4b2c_cli create-overhead-measurement-plan --selected-mode cpu_parallel_2 --output <controls>/plan.json
+python -m creditrep.experiments.p7c4b2c_cli create-overhead-target-environment --measurement-plan <controls>/plan.json --run-dir <run> --provider <provider> --region <region> --instance-type <type> --machine-id <id> --hourly-price <price> --currency <currency> --output <controls>/environment.json
+python -m creditrep.experiments.p7c4b2c_cli create-overhead-authorization-proposal --measurement-plan <controls>/plan.json --target-environment <controls>/environment.json --output <controls>/proposal.json
+python -m creditrep.experiments.p7c4b2c_cli create-overhead-effective-authorization --measurement-plan <controls>/plan.json --target-environment <controls>/environment.json --authorization-proposal <controls>/proposal.json --operator-approval APPROVE_P7C4B2_TARGET_OVERHEAD_MEASUREMENT --created-utc <UTC> --expires-utc <UTC> --output <controls>/authorization.json
+python -m creditrep.experiments.p7c4b2c_cli run-overhead-measurement --measurement-plan <controls>/plan.json --target-environment <controls>/environment.json --authorization-proposal <controls>/proposal.json --effective-authorization <controls>/authorization.json --output <run>
+python -m creditrep.experiments.p7c4b2c_cli validate-overhead-measurement --overhead-measurement-run <run>
+```
+
+The run contains `plan.json`, `manifest.json`, environment and authorization
+controls, per-task result/telemetry/completion evidence, `coverage.json`,
+`validation.json`, and a run-level `COMPLETED.json`. All files are atomically
+created and an existing namespace is rejected. Resume is deliberately forbidden:
+with six tasks, a failed or partial run must receive a fresh authorization and
+run ID so runtime/provenance cannot be reset implicitly. B2d owns environment,
+proposal, effective authorization, and control validation. B2e/systemd is
+intentionally deferred to the next operations patch; target launch must wait
+for that separate review.
+
+Historical inner and outer source commits are validated against their own
+cross-compatible provenance. They are not compared with current HEAD. The new
+measurement separately binds its implementation HEAD, allowing the accepted
+`34feaa22064c1db60ff81e170194f1f8fdb99aa1` runs to remain usable.
+
 ## Audit and evidence boundary
 
 The P7C.4B.2a manifest derives 90 outer partitions from six datasets: AC, GC and
@@ -419,3 +493,53 @@ supply validator-bound P7C.4B.2b inner projection, a closed-schema overhead even
 mapping and current typed price input before an execution plan can be considered.
 Combined projection rejects missing, unexpected or duplicate canonical task
 identities and always leaves canonical scientific authorization false.
+
+## Bounded overhead measurement operations chain
+
+`target_overhead_measurement` uses the same B2e immutable launch/claim/submit/
+receipt chain. Its deterministic unit is
+`p7c4b2-overhead-{p1|p2}-${RUN_ID}.service`. Measurement has no resume path:
+interruption or failure preserves the old evidence and requires a fresh run ID,
+fresh B2d controls and a fresh B2e chain. The commands below are documentation;
+preparing and validating do not submit compute.
+
+```bash
+MEASUREMENT_ARGV=$(jq -cn --args '$ARGS.positional' -- \
+  "$PYTHON" -m creditrep.experiments.p7c4b2c_cli run-overhead-measurement \
+  --measurement-plan "$MEASUREMENT_PLAN" --target-environment "$MEASUREMENT_ENV" \
+  --authorization-proposal "$MEASUREMENT_PROPOSAL" \
+  --effective-authorization "$MEASUREMENT_AUTH" --output "$MEASUREMENT_OUT")
+"$PYTHON" -m creditrep.experiments.p7c4b2e_operations_cli create-launch-record \
+  --execution-stage target-overhead-measurement --record "$MEASUREMENT_LAUNCH" \
+  --git-commit "$(git rev-parse HEAD)" --operator-identity "$OPERATOR_ID" \
+  --measurement-plan "$MEASUREMENT_PLAN" --environment "$MEASUREMENT_ENV" \
+  --proposal "$MEASUREMENT_PROPOSAL" --authorization "$MEASUREMENT_AUTH" \
+  --unit "$MEASUREMENT_UNIT" --argv-json "$MEASUREMENT_ARGV" \
+  --working-directory "$REPO" --python-executable "$PYTHON" \
+  --output-directory "$MEASUREMENT_OUT" --log-path "$MEASUREMENT_LOG"
+"$PYTHON" -m creditrep.experiments.p7c4b2e_operations_cli validate-launch-record \
+  --launch-record "$MEASUREMENT_LAUNCH"
+"$PYTHON" -m creditrep.experiments.p7c4b2e_operations_cli create-submission-claim \
+  --launch-record "$MEASUREMENT_LAUNCH" --receipt "$MEASUREMENT_RECEIPT"
+```
+
+The only submission command is the canonical B2e boundary:
+
+```bash
+"$PYTHON" -m creditrep.experiments.p7c4b2e_operations_cli submit-systemd-run \
+  --submission-result "$MEASUREMENT_SUBMISSION_RESULT" \
+  --launch-record "$MEASUREMENT_LAUNCH" \
+  --systemd-run-stdout "$MEASUREMENT_SYSTEMD_STDOUT" \
+  --systemd-run-stderr "$MEASUREMENT_SYSTEMD_STDERR" \
+  --systemd-run-exit-code-file "$MEASUREMENT_SYSTEMD_EXIT"
+MEASUREMENT_SYSTEMD_RUN_RC=$(jq -r '.systemd_run_exit_code' "$MEASUREMENT_SUBMISSION_RESULT")
+"$PYTHON" -m creditrep.experiments.p7c4b2e_operations_cli create-submission-receipt \
+  --receipt "$MEASUREMENT_RECEIPT" --launch-record "$MEASUREMENT_LAUNCH" \
+  --unit "$MEASUREMENT_UNIT" --submission-result "$MEASUREMENT_SUBMISSION_RESULT" \
+  --systemd-run-exit-code "$MEASUREMENT_SYSTEMD_RUN_RC"
+```
+
+Once the durable attempt exists, an ambiguous or failed submission is never
+retried. The receipt scope is
+`submission_outcome_only_not_compute_success`; scientific acceptance comes only
+from the measurement runner's closed validation artifacts.

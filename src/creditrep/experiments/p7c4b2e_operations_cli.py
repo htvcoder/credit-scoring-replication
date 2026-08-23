@@ -34,6 +34,10 @@ OUTER_SUBMISSION_RESULT_SCHEMA_VERSION = 2
 OUTER_SUBMISSION_RECEIPT_SCHEMA_VERSION = 2
 B2B_SUBMISSION_RESULT_SCHEMA_VERSION = 2
 B2B_SUBMISSION_RECEIPT_SCHEMA_VERSION = 2
+MEASUREMENT_LAUNCH_RECORD_SCHEMA_VERSION = 1
+MEASUREMENT_SUBMISSION_CLAIM_SCHEMA_VERSION = 1
+MEASUREMENT_SUBMISSION_RESULT_SCHEMA_VERSION = 1
+MEASUREMENT_SUBMISSION_RECEIPT_SCHEMA_VERSION = 1
 UNIT_SNAPSHOT_FIELDS = frozenset(
     {
         "LoadState",
@@ -62,15 +66,23 @@ EXECUTION_ARTIFACT_TYPES = {
         "p7c4b2c_target_outer_projection_preflight_launch_record",
         "p7c4b2c_target_outer_projection_preflight_submission_receipt",
     ),
+    "target-overhead-measurement": (
+        "p7c4b2e_target_overhead_measurement_launch_record",
+        "p7c4b2e_target_overhead_measurement_submission_receipt",
+    ),
 }
 AUTHORIZATION_STAGE_BY_OPERATION_STAGE = {
     "target-inner-preflight": "target_inner_fit_projection_preflight",
     "target-outer-projection-preflight": "target_projection_preflight",
+    "target-overhead-measurement": "target_overhead_measurement",
 }
 SUBMISSION_CLAIM_ARTIFACT_TYPES = {
     "target-inner-preflight": "p7c4b2b_target_inner_preflight_submission_claim",
     "target-outer-projection-preflight": (
         "p7c4b2c_target_outer_projection_preflight_submission_claim"
+    ),
+    "target-overhead-measurement": (
+        "p7c4b2e_target_overhead_measurement_submission_claim"
     ),
 }
 SUBMISSION_STAGE_PREFIXES = {
@@ -78,6 +90,7 @@ SUBMISSION_STAGE_PREFIXES = {
     "target-outer-projection-preflight": (
         "p7c4b2c_target_outer_projection_preflight"
     ),
+    "target-overhead-measurement": "p7c4b2e_target_overhead_measurement",
 }
 OUTER_MODES = frozenset({"cpu_parallel_1", "cpu_parallel_2"})
 OUTER_DATASET_IDS = ("AC", "GC", "TH02", "HMEQ", "TC", "GMC")
@@ -174,6 +187,19 @@ OUTER_SUBMISSION_ATTEMPT_FIELDS = frozenset(
         "attempt_digest",
     }
 )
+MEASUREMENT_LAUNCH_RECORD_FIELDS = frozenset(
+    {
+        "schema_version", "artifact_type", "source_git_commit", "created_at",
+        "operator_identity", "measurement_plan", "authorization", "environment",
+        "proposal", "systemd_unit", "argv", "working_directory",
+        "python_executable", "output_directory", "log_path", "execution_class",
+        "submission_state", "execution_stage", "protocol_stage", "runner_command",
+        "mode", "run_id", "resolved_working_directory", "resolved_python_executable",
+        "resolved_output_directory", "resolved_log_path", "task_ids",
+        "task_set_digest", "resource_policy", "record_digest",
+    }
+)
+MEASUREMENT_SUBMISSION_CLAIM_FIELDS = OUTER_SUBMISSION_CLAIM_FIELDS
 SUBMISSION_CAPTURE_FIELDS = frozenset(
     {
         "schema_version", "artifact_type", "created_at", "execution_stage",
@@ -239,6 +265,15 @@ SUBMISSION_STAGE_POLICIES = {
         "result_fields": OUTER_SUBMISSION_RESULT_FIELDS,
         "result_schema": OUTER_SUBMISSION_RESULT_SCHEMA_VERSION,
         "receipt_schema": OUTER_SUBMISSION_RECEIPT_SCHEMA_VERSION,
+    },
+    "target-overhead-measurement": {
+        "claim_fields": MEASUREMENT_SUBMISSION_CLAIM_FIELDS,
+        "claim_schema": MEASUREMENT_SUBMISSION_CLAIM_SCHEMA_VERSION,
+        "attempt_fields": OUTER_SUBMISSION_ATTEMPT_FIELDS,
+        "capture_fields": SUBMISSION_CAPTURE_FIELDS,
+        "result_fields": OUTER_SUBMISSION_RESULT_FIELDS,
+        "result_schema": MEASUREMENT_SUBMISSION_RESULT_SCHEMA_VERSION,
+        "receipt_schema": MEASUREMENT_SUBMISSION_RECEIPT_SCHEMA_VERSION,
     },
 }
 INVOCATION_ID_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -476,6 +511,49 @@ def _outer_expected_argv(
     raise OperationsError("operational_argv_mismatch")
 
 
+def _measurement_control_identity(
+    *, plan: dict[str, Any], authorization: dict[str, Any],
+    environment: dict[str, Any], proposal: dict[str, Any], git_commit: str,
+    repo_root: Path, require_current: bool,
+) -> tuple[str, str, list[str], dict[str, Any]]:
+    from creditrep.protocols.p7c4b2_overhead_measurement import validate_plan
+    from creditrep.protocols.p7c4b2d import validate_overhead_measurement_controls
+
+    try:
+        validate_plan(plan)
+    except ValueError as exc:
+        raise OperationsError("operational_identity_mismatch") from exc
+    report = validate_overhead_measurement_controls(
+        environment, proposal, authorization, plan, repo_root=repo_root,
+        require_current=require_current, require_live_git=require_current,
+    )
+    if not report.get("valid") or plan.get("implementation_git_commit") != git_commit:
+        raise OperationsError("operational_identity_mismatch")
+    tasks = plan.get("tasks")
+    if not isinstance(tasks, list) or len(tasks) != 6:
+        raise OperationsError("operational_identity_mismatch")
+    task_ids = [task.get("task_id") for task in tasks]
+    if any(not isinstance(item, str) for item in task_ids) or len(set(task_ids)) != 6:
+        raise OperationsError("operational_identity_mismatch")
+    return (
+        plan["selected_mode"], _canonical_digest(task_ids), task_ids,
+        plan["resource_policy"],
+    )
+
+
+def _measurement_expected_argv(
+    *, python_executable: str, output_directory: str, measurement_plan_path: Path,
+    environment_path: Path, proposal_path: Path, authorization_path: Path,
+) -> list[str]:
+    return [
+        python_executable, "-m", "creditrep.experiments.p7c4b2c_cli",
+        "run-overhead-measurement", "--measurement-plan", str(measurement_plan_path),
+        "--target-environment", str(environment_path), "--authorization-proposal",
+        str(proposal_path), "--effective-authorization", str(authorization_path),
+        "--output", output_directory,
+    ]
+
+
 def _atomic_create(path: Path, value: dict[str, Any]) -> None:
     if path.exists():
         raise OperationsError("operational_evidence_collision")
@@ -545,6 +623,7 @@ def create_launch_record(
     log_path: str,
     execution_stage: str = "target-canary",
     machine_profile_path: Path | None = None,
+    measurement_plan_path: Path | None = None,
     resume_of_launch_record_path: Path | None = None,
 ) -> dict[str, Any]:
     if (
@@ -811,6 +890,59 @@ def create_launch_record(
             authorization_path, "authorization_digest"
         )
         _revalidate_operational_paths(operational_paths, resolved_paths)
+    elif execution_stage == "target-overhead-measurement":
+        if measurement_plan_path is None or machine_profile_path is not None or resume_of_launch_record_path is not None:
+            raise OperationsError("measurement_plan_missing")
+        plan, _ = _json_input(measurement_plan_path)
+        working_path = Path(working_directory)
+        mode, task_set_digest, task_ids, resource_policy = _measurement_control_identity(
+            plan=plan, authorization=authorization, environment=environment,
+            proposal=proposal, git_commit=git_commit, repo_root=working_path,
+            require_current=True,
+        )
+        authorized_output = authorization.get("output_directory")
+        working_path = Path(working_directory)
+        python_path = Path(python_executable)
+        output_path = Path(output_directory)
+        log_file_path = Path(log_path)
+        control_paths = {"measurement_plan": measurement_plan_path, "environment": environment_path,
+                         "proposal": proposal_path, "authorization": authorization_path}
+        paths = {"working": working_path, "python": python_path,
+                 "expected_python": working_path / ".venv" / "bin" / "python",
+                 "output": output_path, "authorized_output": Path(authorized_output or ""),
+                 "output_root": working_path / "artifacts", "log": log_file_path,
+                 **control_paths}
+        if (not isinstance(authorized_output, str)
+                or not all(_is_absolute_operational_path(str(path)) for path in paths.values())
+                or any(".." in path.parts for path in paths.values()) or output_path.is_symlink()):
+            raise OperationsError("operational_working_directory_mismatch")
+        resolved_paths = _resolved_operational_paths(paths)
+        expected_log = resolved_paths["working"] / "artifacts" / "p7c4b2e-operations" / f"{unit}.log"
+        if (resolved_paths["python"] != resolved_paths["expected_python"]
+                or resolved_paths["output"] != resolved_paths["authorized_output"]
+                or resolved_paths["log"] != expected_log
+                or output_path.name != authorization.get("output_directory", "").rstrip("/\\").split("/")[-1].split("\\")[-1]):
+            raise OperationsError("operational_identity_mismatch")
+        try:
+            resolved_paths["output"].relative_to(resolved_paths["output_root"])
+        except ValueError as exc:
+            raise OperationsError("operational_working_directory_mismatch") from exc
+        expected_argv = _measurement_expected_argv(
+            python_executable=python_executable, output_directory=output_directory,
+            measurement_plan_path=measurement_plan_path, environment_path=environment_path,
+            proposal_path=proposal_path, authorization_path=authorization_path,
+        )
+        if argv != expected_argv or output_path.exists():
+            raise OperationsError("operational_argv_mismatch" if argv != expected_argv else "output_collision")
+        run_id = output_path.name
+        expected_unit = f"p7c4b2-overhead-{mode.replace('cpu_parallel_', 'p')}-{run_id}.service"
+        if unit != expected_unit:
+            raise OperationsError("systemd_unit_mismatch")
+        measurement_plan_binding = _typed_input(measurement_plan_path, "plan_digest")
+        measurement_environment_binding = _typed_input(environment_path, "environment_digest")
+        measurement_proposal_binding = _typed_input(proposal_path, "proposal_digest")
+        measurement_authorization_binding = _typed_input(authorization_path, "authorization_digest")
+        _revalidate_operational_paths(paths, resolved_paths)
     value = {
         "schema_version": (
             OUTER_LAUNCH_RECORD_SCHEMA_VERSION
@@ -874,6 +1006,24 @@ def create_launch_record(
         )
         if resume_of_launch_record is not None:
             value["resume_of_launch_record"] = resume_of_launch_record
+        value["record_digest"] = _record_digest(value, "record_digest")
+    elif execution_stage == "target-overhead-measurement":
+        value.update({
+            "schema_version": MEASUREMENT_LAUNCH_RECORD_SCHEMA_VERSION,
+            "execution_class": "target_overhead_measurement",
+            "execution_stage": execution_stage,
+            "protocol_stage": AUTHORIZATION_STAGE_BY_OPERATION_STAGE[execution_stage],
+            "runner_command": "run-overhead-measurement", "mode": mode,
+            "run_id": run_id, "resolved_working_directory": str(resolved_paths["working"]),
+            "resolved_python_executable": str(resolved_paths["python"]),
+            "resolved_output_directory": str(resolved_paths["output"]),
+            "resolved_log_path": str(resolved_paths["log"]), "task_ids": task_ids,
+            "task_set_digest": task_set_digest, "resource_policy": resource_policy,
+            "measurement_plan": measurement_plan_binding,
+            "environment": measurement_environment_binding,
+            "proposal": measurement_proposal_binding,
+            "authorization": measurement_authorization_binding,
+        })
         value["record_digest"] = _record_digest(value, "record_digest")
     _atomic_create(record_path, value)
     return value
@@ -1096,6 +1246,93 @@ def _validate_outer_launch_for_post_submission_evidence(record: dict[str, Any]) 
     )
 
 
+def _validate_measurement_launch(
+    record: dict[str, Any], *, require_fresh_run_output: bool,
+    require_live_git_provenance: bool,
+) -> None:
+    if (
+        set(record) != MEASUREMENT_LAUNCH_RECORD_FIELDS
+        or record.get("schema_version") != MEASUREMENT_LAUNCH_RECORD_SCHEMA_VERSION
+        or record.get("artifact_type") != EXECUTION_ARTIFACT_TYPES["target-overhead-measurement"][0]
+        or record.get("execution_stage") != "target-overhead-measurement"
+        or record.get("protocol_stage") != "target_overhead_measurement"
+        or record.get("execution_class") != "target_overhead_measurement"
+        or record.get("runner_command") != "run-overhead-measurement"
+        or record.get("submission_state") != "prepared_not_submitted"
+        or record.get("record_digest") != _record_digest(record, "record_digest")
+    ):
+        raise OperationsError("launch_record_state_invalid")
+    try:
+        bindings = {name: record[name] for name in (
+            "measurement_plan", "environment", "proposal", "authorization"
+        )}
+        if any(not isinstance(binding, dict) for binding in bindings.values()):
+            raise OperationsError("launch_record_state_invalid")
+        paths_by_name = {name: Path(binding["path"]) for name, binding in bindings.items()}
+        plan, _ = _json_input(paths_by_name["measurement_plan"])
+        environment, _ = _json_input(paths_by_name["environment"])
+        proposal, _ = _json_input(paths_by_name["proposal"])
+        authorization, _ = _json_input(paths_by_name["authorization"])
+        digest_fields = {"measurement_plan": "plan_digest", "environment": "environment_digest",
+                         "proposal": "proposal_digest", "authorization": "authorization_digest"}
+        if any(bindings[name] != _typed_input(paths_by_name[name], digest_fields[name]) for name in bindings):
+            raise OperationsError("operational_identity_mismatch")
+        working = Path(record["working_directory"])
+        mode, task_set_digest, task_ids, resource_policy = _measurement_control_identity(
+            plan=plan, authorization=authorization, environment=environment,
+            proposal=proposal, git_commit=record["source_git_commit"], repo_root=working,
+            require_current=require_live_git_provenance,
+        )
+        output = Path(record["output_directory"])
+        path_map = {"working": working, "python": Path(record["python_executable"]),
+                    "expected_python": working / ".venv" / "bin" / "python",
+                    "output": output, "authorized_output": Path(authorization["output_directory"]),
+                    "output_root": working / "artifacts", "log": Path(record["log_path"]),
+                    **paths_by_name}
+        if (not all(_is_absolute_operational_path(str(path)) for path in path_map.values())
+                or any(".." in path.parts for path in path_map.values()) or output.is_symlink()):
+            raise OperationsError("operational_working_directory_mismatch")
+        resolved = _resolved_operational_paths(path_map)
+        expected_unit = f"p7c4b2-overhead-{mode.replace('cpu_parallel_', 'p')}-{record['run_id']}.service"
+        expected_log = resolved["working"] / "artifacts" / "p7c4b2e-operations" / f"{expected_unit}.log"
+        if (record.get("mode") != mode or record.get("task_ids") != task_ids
+                or record.get("task_set_digest") != task_set_digest
+                or record.get("resource_policy") != resource_policy
+                or record.get("run_id") != output.name or record.get("systemd_unit") != expected_unit
+                or resolved["python"] != resolved["expected_python"]
+                or resolved["output"] != resolved["authorized_output"]
+                or resolved["log"] != expected_log
+                or record.get("resolved_working_directory") != str(resolved["working"])
+                or record.get("resolved_python_executable") != str(resolved["python"])
+                or record.get("resolved_output_directory") != str(resolved["output"])
+                or record.get("resolved_log_path") != str(resolved["log"])):
+            raise OperationsError("operational_identity_mismatch")
+        resolved["output"].relative_to(resolved["output_root"])
+        expected_argv = _measurement_expected_argv(
+            python_executable=record["python_executable"], output_directory=record["output_directory"],
+            measurement_plan_path=paths_by_name["measurement_plan"],
+            environment_path=paths_by_name["environment"], proposal_path=paths_by_name["proposal"],
+            authorization_path=paths_by_name["authorization"],
+        )
+        if record.get("argv") != expected_argv:
+            raise OperationsError("operational_argv_mismatch")
+        if require_fresh_run_output and output.exists():
+            raise OperationsError("output_collision")
+        _revalidate_operational_paths(path_map, resolved)
+    except (KeyError, TypeError, ValueError) as exc:
+        if isinstance(exc, OperationsError):
+            raise
+        raise OperationsError("launch_record_state_invalid") from exc
+
+
+def _validate_measurement_launch_for_submission(record: dict[str, Any]) -> None:
+    _validate_measurement_launch(record, require_fresh_run_output=True, require_live_git_provenance=True)
+
+
+def _validate_measurement_launch_for_post_submission_evidence(record: dict[str, Any]) -> None:
+    _validate_measurement_launch(record, require_fresh_run_output=False, require_live_git_provenance=False)
+
+
 def _validate_b2b_launch(
     record: dict[str, Any], *, require_live_git_provenance: bool
 ) -> None:
@@ -1248,6 +1485,8 @@ def _hardened_submission_stage(record: dict[str, Any]) -> str:
         _validate_outer_launch_for_submission(record)
     elif stage == "target-inner-preflight":
         _validate_b2b_launch_for_submission(record)
+    elif stage == "target-overhead-measurement":
+        _validate_measurement_launch_for_submission(record)
     else:
         raise OperationsError("launch_record_state_invalid")
     return stage
@@ -1260,6 +1499,8 @@ def _post_submission_evidence_stage(record: dict[str, Any]) -> str:
         _validate_outer_launch_for_post_submission_evidence(record)
     elif stage == "target-inner-preflight":
         _validate_b2b_launch_for_post_submission_evidence(record)
+    elif stage == "target-overhead-measurement":
+        _validate_measurement_launch_for_post_submission_evidence(record)
     else:
         raise OperationsError("launch_record_state_invalid")
     return stage
@@ -1296,7 +1537,7 @@ def _submission_claim_is_valid(
         and claim.get("execution_stage") == stage
         and claim.get("launch_record_path") == str(launch_record_path.resolve())
         and claim.get("launch_record_sha256") == launch_hash
-        and (stage != "target-outer-projection-preflight" or claim.get("launch_record_digest") == record.get("record_digest"))
+        and (stage == "target-inner-preflight" or claim.get("launch_record_digest") == record.get("record_digest"))
         and claim.get("systemd_unit") == record.get("systemd_unit")
         and claim.get("submission_state") == "claimed_not_submitted"
         and claim.get("claim_digest") == _record_digest(claim, "claim_digest")
@@ -1431,10 +1672,14 @@ def create_submission_claim(
             raise OperationsError("launch_record_state_invalid")
         if record.get("schema_version") == OUTER_LAUNCH_RECORD_SCHEMA_VERSION:
             _validate_outer_launch_for_submission(record)
+    elif stage == "target-overhead-measurement":
+        if set(record) != MEASUREMENT_LAUNCH_RECORD_FIELDS:
+            raise OperationsError("launch_record_state_invalid")
+        _validate_measurement_launch_for_submission(record)
     value = {
         "schema_version": (
             OUTER_SUBMISSION_CLAIM_SCHEMA_VERSION
-            if stage == "target-outer-projection-preflight"
+            if stage in {"target-outer-projection-preflight", "target-overhead-measurement"}
             and record.get("schema_version") == OUTER_LAUNCH_RECORD_SCHEMA_VERSION
             else SUBMISSION_CLAIM_SCHEMA_VERSION
         ),
@@ -1447,7 +1692,7 @@ def create_submission_claim(
         "systemd_unit": record["systemd_unit"],
         "submission_state": "claimed_not_submitted",
     }
-    if stage == "target-outer-projection-preflight":
+    if stage in {"target-outer-projection-preflight", "target-overhead-measurement"}:
         value["launch_record_digest"] = record["record_digest"]
     value["claim_digest"] = _record_digest(value, "claim_digest")
     try:
@@ -1459,6 +1704,17 @@ def create_submission_claim(
     return value
 
 
+def validate_launch_record(*, launch_record_path: Path) -> dict[str, Any]:
+    record, launch_hash = _json_input(launch_record_path)
+    stage = _hardened_submission_stage(record)
+    return {
+        "valid": True, "execution_stage": stage,
+        "launch_record_sha256": launch_hash,
+        "launch_record_digest": record["record_digest"],
+        "submission_state": record["submission_state"],
+    }
+
+
 def _expected_systemd_reported_unit(execution_stage: str, stored_unit: str) -> str:
     """Map the persisted project identity to systemd's reported identity."""
     if execution_stage == "target-inner-preflight":
@@ -1466,6 +1722,8 @@ def _expected_systemd_reported_unit(execution_stage: str, stored_unit: str) -> s
             raise OperationsError("systemd_unit_mismatch")
         return f"{stored_unit}.service"
     if execution_stage == "target-outer-projection-preflight":
+        return stored_unit
+    if execution_stage == "target-overhead-measurement":
         return stored_unit
     raise OperationsError("launch_record_state_invalid")
 
@@ -1770,6 +2028,11 @@ def create_submission_receipt(
         and record.get("schema_version") == LAUNCH_RECORD_SCHEMA_VERSION
         and record.get("record_digest") == _record_digest(record, "record_digest")
     )
+    fresh_measurement = (
+        stage == "target-overhead-measurement"
+        and record.get("schema_version") == MEASUREMENT_LAUNCH_RECORD_SCHEMA_VERSION
+        and record.get("record_digest") == _record_digest(record, "record_digest")
+    )
     expected_launch_schema = (
         OUTER_LAUNCH_RECORD_SCHEMA_VERSION
         if fresh_outer
@@ -1784,7 +2047,7 @@ def create_submission_receipt(
         raise OperationsError("launch_record_state_invalid")
     if fresh_b2b and submission_result_path is None:
         raise OperationsError("submission_result_missing")
-    if fresh_outer or fresh_b2b:
+    if fresh_outer or fresh_b2b or fresh_measurement:
         # Receipt creation is post-submit recovery.  It binds the immutable
         # launch/claim/attempt/capture/result chain, but must not treat a
         # runner-created authorized output directory (or a later checkout)
@@ -1885,11 +2148,11 @@ def create_submission_receipt(
         # B2b.  A collected transient unit is expected to be unavailable, so a
         # post-submit systemctl lookup must not be required to make a receipt.
         # Outer preflight retains its existing snapshot-evidence contract.
-        if unit_snapshot is None and snapshot_attempt_path is None and not fresh_b2b:
+        if unit_snapshot is None and snapshot_attempt_path is None and not (fresh_b2b or fresh_measurement):
             raise OperationsError("unit_snapshot_evidence_missing")
         snapshot_status = (
             "recovered_from_immutable_submission_result"
-            if fresh_b2b and unit_snapshot is None and snapshot_attempt_path is None
+            if (fresh_b2b or fresh_measurement) and unit_snapshot is None and snapshot_attempt_path is None
             else "unavailable_empty_attempt"
         )
         snapshot_binding = None
@@ -2156,6 +2419,7 @@ def main(argv: list[str] | None = None) -> int:
         "command",
         choices=(
             "create-launch-record",
+            "validate-launch-record",
             "create-submission-claim",
             "submit-systemd-run",
             "create-submission-result",
@@ -2173,6 +2437,7 @@ def main(argv: list[str] | None = None) -> int:
         choices=tuple(EXECUTION_ARTIFACT_TYPES),
     )
     parser.add_argument("--machine-profile", type=Path)
+    parser.add_argument("--measurement-plan", type=Path)
     parser.add_argument("--authorization", type=Path)
     parser.add_argument("--environment", type=Path)
     parser.add_argument("--proposal", type=Path)
@@ -2225,8 +2490,13 @@ def main(argv: list[str] | None = None) -> int:
                 log_path=args.log_path,
                 execution_stage=args.execution_stage,
                 machine_profile_path=args.machine_profile,
+                measurement_plan_path=args.measurement_plan,
                 resume_of_launch_record_path=args.launch_record,
             )
+        elif args.command == "validate-launch-record":
+            if args.launch_record is None:
+                raise OperationsError("missing_required_operational_argument")
+            value = validate_launch_record(launch_record_path=args.launch_record)
         elif args.command == "create-submission-claim":
             if args.launch_record is None or args.receipt is None:
                 raise OperationsError("missing_required_operational_argument")

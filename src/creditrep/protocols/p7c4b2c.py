@@ -597,6 +597,7 @@ def validate_plan(plan: dict[str, Any]) -> dict[str, Any]:
 def rebuild_canonical_plan(repo_root: Path) -> dict[str, Any]:
     """Rebuild the target authority only from the locked scientific inputs."""
     root = repo_root.resolve()
+    expected_rates = None
     try:
         manifest = load_manifest(
             LOCKED_SCIENTIFIC_MANIFEST
@@ -1060,12 +1061,88 @@ OVERHEAD_EVENT_COUNTS = {
     "canonical_outer_refits": 270,
 }
 OVERHEAD_METHOD_IDENTITY = "operator_reviewed_additive_canonical_orchestration_v1"
+OVERHEAD_MEASUREMENT_BOUNDARY = "enclosing_external_orchestration_and_io_minus_excluded_primitive"
+OVERHEAD_EXCLUDED_NON_ADDITIVE = [
+    "preprocessing_elapsed_seconds",
+    "model_fit_elapsed_seconds",
+    "prediction_elapsed_seconds",
+    "metric_elapsed_seconds",
+    "artifact_write_elapsed_seconds",
+    "other_measured_orchestration_elapsed_seconds",
+    "worker_process_startup_elapsed_seconds",
+    "task_dispatch_or_queue_elapsed_seconds",
+    "measured_phase_elapsed_seconds",
+    "bounded_observed_elapsed_over_ideal_capacity_seconds",
+]
 
 
 def overhead_artifact_digest(value: dict[str, Any]) -> str:
     return sha256_canonical(
         {key: item for key, item in value.items() if key != "artifact_digest"}
     )
+
+
+def overhead_measurement_digest(value: dict[str, Any]) -> str:
+    return sha256_canonical({key: item for key, item in value.items() if key != "measurement_digest"})
+
+
+def derive_overhead_mapping(
+    measurement: dict[str, Any], *, artifact_validation: dict[str, Any],
+    plan: dict[str, Any], inner_projection: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Derive (never hand-enter) canonical overhead from a bounded clean measurement."""
+    required = {
+        "schema_version", "artifact_type", "measurement_run_directory",
+        "measurement_plan_digest", "implementation_git_commit",
+        "locked_scientific_plan_digest", "selected_mode", "measurement_boundary",
+        "measured_task_ids", "measured_task_set_digest", "observed_event_counts",
+        "observed_event_overhead_seconds", "excluded_non_additive_components",
+        "run_evidence_digest", "measurement_digest",
+    }
+    references = sorted([*artifact_validation.get("source_artifact_hashes", []), *((inner_projection or {}).get("source_artifact_hashes", []))])
+    counts = measurement.get("observed_event_counts") if isinstance(measurement, dict) else None
+    observed = measurement.get("observed_event_overhead_seconds") if isinstance(measurement, dict) else None
+    valid = (
+        isinstance(measurement, dict) and set(measurement) == required
+        and measurement.get("schema_version") == 2
+        and measurement.get("artifact_type") == "p7c4b2_clean_orchestration_io_measurement"
+        and isinstance(measurement.get("implementation_git_commit"), str)
+        and re.fullmatch(r"[0-9a-f]{40}", measurement["implementation_git_commit"]) is not None
+        and measurement.get("locked_scientific_plan_digest") == plan.get("plan_digest")
+        and measurement.get("selected_mode") in MODES
+        and measurement.get("measurement_boundary") == OVERHEAD_MEASUREMENT_BOUNDARY
+        and isinstance(counts, dict) and set(counts) == {"inner_fit_overhead", "outer_refit_overhead"}
+        and counts == {"inner_fit_overhead": 2, "outer_refit_overhead": 2}
+        and isinstance(observed, dict) and set(observed) == set(counts)
+        and all(_plain_float(observed.get(key), minimum=0.0) and observed[key] > 0 for key in observed)
+        and measurement.get("excluded_non_additive_components") == OVERHEAD_EXCLUDED_NON_ADDITIVE
+        and isinstance(measurement.get("measured_task_ids"), list) and len(measurement["measured_task_ids"]) == 4
+        and len(set(measurement["measured_task_ids"])) == 4
+        and measurement.get("measured_task_set_digest") == sha256_canonical(sorted(measurement["measured_task_ids"]))
+        and _digest(measurement.get("run_evidence_digest"))
+        and measurement.get("measurement_digest") == overhead_measurement_digest(measurement)
+    )
+    if not valid:
+        raise P7C4B2CError("invalid_clean_overhead_measurement")
+    rates = {
+        "canonical_inner_fits": float(observed["inner_fit_overhead"]) / int(counts["inner_fit_overhead"]),
+        "canonical_outer_refits": float(observed["outer_refit_overhead"]) / int(counts["outer_refit_overhead"]),
+    }
+    projected = sum(rates[key] * OVERHEAD_EVENT_COUNTS[key] for key in OVERHEAD_EVENT_COUNTS)
+    value = {
+        "schema_version": 2, "artifact_type": "p7c4b2_outer_projection_overhead",
+        "source_git_commit": artifact_validation["source_git_commit"], "locked_plan_digest": plan["plan_digest"],
+        "selected_mode": measurement["selected_mode"], "method_identity": "bounded_clean_orchestration_io_event_rate_v2",
+        "event_counts": OVERHEAD_EVENT_COUNTS, "event_overhead_seconds": {"canonical_orchestration_and_io": projected},
+        "outer_refits_parallel": True, "measurement_digest": measurement["measurement_digest"],
+        "measurement": measurement,
+        "measurement_boundary": measurement["measurement_boundary"], "observed_event_counts": counts,
+        "observed_event_overhead_seconds": observed, "excluded_non_additive_components": OVERHEAD_EXCLUDED_NON_ADDITIVE,
+        "per_event_overhead_seconds": rates,
+        "source_evidence_references": references, "source_evidence_digest": sha256_canonical({"source_evidence_references": references}),
+    }
+    value["artifact_digest"] = overhead_artifact_digest(value)
+    return value
 
 
 def _validated_overhead_mapping(
@@ -1087,7 +1164,13 @@ def _validated_overhead_mapping(
         "outer_refits_parallel",
         "source_evidence_references",
         "source_evidence_digest",
-        "reviewed_creation_timestamp",
+        "measurement_digest",
+        "measurement",
+        "measurement_boundary",
+        "observed_event_counts",
+        "observed_event_overhead_seconds",
+        "per_event_overhead_seconds",
+        "excluded_non_additive_components",
         "artifact_digest",
     }
     if not isinstance(value, dict) or set(value) != required:
@@ -1098,16 +1181,26 @@ def _validated_overhead_mapping(
             *((inner_projection or {}).get("source_artifact_hashes", [])),
         ]
     )
-    timestamp = None
-    try:
-        timestamp = datetime.fromisoformat(
-            str(value.get("reviewed_creation_timestamp", "")).replace("Z", "+00:00")
-        )
-    except ValueError:
-        pass
     overhead = value.get("event_overhead_seconds")
+    counts = value.get("observed_event_counts")
+    observed = value.get("observed_event_overhead_seconds")
+    try:
+        exact_derivation = derive_overhead_mapping(
+            value.get("measurement"), artifact_validation=artifact_validation,
+            plan=plan, inner_projection=inner_projection,
+        )
+    except P7C4B2CError:
+        exact_derivation = None
+    try:
+        expected_rates = {
+            "canonical_inner_fits": float(observed["inner_fit_overhead"]) / int(counts["inner_fit_overhead"]),
+            "canonical_outer_refits": float(observed["outer_refit_overhead"]) / int(counts["outer_refit_overhead"]),
+        }
+        expected = sum(expected_rates[key] * OVERHEAD_EVENT_COUNTS[key] for key in OVERHEAD_EVENT_COUNTS)
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        expected = None
     if (
-        value.get("schema_version") != 1
+        value.get("schema_version") != 2
         or value.get("artifact_type") != "p7c4b2_outer_projection_overhead"
         or not isinstance(value.get("source_git_commit"), str)
         or re.fullmatch(r"[0-9a-f]{40}", value["source_git_commit"]) is None
@@ -1115,20 +1208,28 @@ def _validated_overhead_mapping(
         != artifact_validation.get("source_git_commit")
         or value.get("locked_plan_digest") != plan.get("plan_digest")
         or value.get("selected_mode") not in MODES
-        or value.get("method_identity") != OVERHEAD_METHOD_IDENTITY
+        or value.get("method_identity") != "bounded_clean_orchestration_io_event_rate_v2"
         or value.get("event_counts") != OVERHEAD_EVENT_COUNTS
         or not isinstance(overhead, dict)
         or set(overhead) != {"canonical_orchestration_and_io"}
         or not _plain_float(overhead.get("canonical_orchestration_and_io"), minimum=0.0)
         or overhead["canonical_orchestration_and_io"] <= 0
         or not isinstance(value.get("outer_refits_parallel"), bool)
+        or not _digest(value.get("measurement_digest"))
+        or exact_derivation != value
+        or value.get("measurement_boundary") != OVERHEAD_MEASUREMENT_BOUNDARY
+        or counts != {"inner_fit_overhead": 2, "outer_refit_overhead": 2}
+        or not isinstance(observed, dict) or set(observed) != set(counts or {})
+        or any(not _plain_float(observed.get(key), minimum=0.0) or observed[key] <= 0 for key in observed)
+        or expected_rates is None
+        or value.get("per_event_overhead_seconds") != expected_rates
+        or value.get("excluded_non_additive_components") != OVERHEAD_EXCLUDED_NON_ADDITIVE
+        or expected is None or float(overhead["canonical_orchestration_and_io"]) != expected
         or references != value.get("source_evidence_references")
         or not references
         or any(not _digest(item) for item in references)
         or value.get("source_evidence_digest")
         != sha256_canonical({"source_evidence_references": references})
-        or timestamp is None
-        or timestamp.tzinfo is None
         or value.get("artifact_digest") != overhead_artifact_digest(value)
     ):
         return None

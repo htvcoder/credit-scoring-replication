@@ -314,6 +314,41 @@ def _workload_for_execution_class(execution_class: str) -> Workload:
         raise P7C4B2CError("unsupported_execution_class") from exc
 
 
+OVERHEAD_REPLAY_OUTER_BOUNDARY = "p7c4b2c_task_orchestration_closed_noop_v1"
+
+
+def _outer_attempt_identity(sample_id: str, attempt: int, run_id: str) -> tuple[dict[str, Any], str]:
+    """Shared canonical task-attempt identity construction."""
+    identity = {"sample_id": sample_id, "attempt": attempt, "run_id": run_id}
+    return identity, sha256_canonical(identity)
+
+
+def replay_outer_orchestration_without_refit(task: dict[str, Any]) -> dict[str, Any]:
+    """Replay outer task-envelope construction around a closed no-refit boundary."""
+    if task.get("event_kind") != "outer_refit_overhead":
+        raise P7C4B2CError("overhead_replay_event_kind_mismatch")
+    started = time.perf_counter()
+    attempt_identity, attempt_id = _outer_attempt_identity(task["task_id"], 1, "overhead-measurement")
+    primitive_started = time.perf_counter()
+    primitive_completed = primitive_started
+    # Mirrors the non-I/O result-envelope bookkeeping after canonical_outer_refit.
+    envelope = {
+        **attempt_identity, "attempt_id": attempt_id,
+        "status": "completed",
+        "replacement_method": OVERHEAD_REPLAY_OUTER_BOUNDARY,
+        "projection_eligible": False,
+    }
+    sha256_canonical(envelope)
+    completed = time.perf_counter()
+    return {
+        "orchestration_started_monotonic": float(started),
+        "primitive_started_monotonic": float(primitive_started),
+        "primitive_completed_monotonic": float(primitive_completed),
+        "orchestration_completed_monotonic": float(completed),
+        "replacement_method": OVERHEAD_REPLAY_OUTER_BOUNDARY,
+    }
+
+
 def _parse_utc(value: Any, code: str) -> datetime:
     if not isinstance(value, str):
         raise P7C4B2CError(code)
@@ -957,12 +992,9 @@ def _execute_task(
         and time.perf_counter() >= authorization_deadline_monotonic
     ):
         raise P7C4B2CError("runtime_budget_exceeded")
-    attempt_identity = {
-        "sample_id": task["sample_id"],
-        "attempt": attempt,
-        "run_id": manifest["run_id"],
-    }
-    attempt_id = sha256_canonical(attempt_identity)
+    attempt_identity, attempt_id = _outer_attempt_identity(
+        task["sample_id"], attempt, manifest["run_id"]
+    )
     temporary = run_dir / "tmp" / attempt_id
     if temporary.exists():
         _quarantine(temporary, run_dir, "stale_temporary_attempt")

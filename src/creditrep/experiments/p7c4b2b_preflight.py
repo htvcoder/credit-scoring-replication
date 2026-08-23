@@ -871,6 +871,50 @@ def _thread_env() -> dict[str, str]:
     return values
 
 
+OVERHEAD_REPLAY_INNER_BOUNDARY = "p7c4b2b_worker_orchestration_closed_noop_v1"
+
+
+def _inner_worker_result_envelope(*, detail: dict[str, Any], started_cpu: float, rss: int, available: int, env: dict[str, str]) -> dict[str, Any]:
+    """Shared canonical worker-envelope constructor."""
+    return {
+        "ok": True, "cpu_seconds": time.process_time() - started_cpu,
+        "rss_start": rss, "rss_peak": psutil.Process().memory_info().rss,
+        "available_start": available, "available_end": psutil.virtual_memory().available,
+        "thread_env": env, "detail": detail,
+    }
+
+
+def replay_inner_orchestration_without_fit(task: dict[str, Any]) -> dict[str, Any]:
+    """Replay the production inner worker envelope with a closed no-fit boundary.
+
+    This function is selected only by the dedicated overhead-measurement runner;
+    no callable or estimator enters the boundary.
+    """
+    if task.get("event_kind") != "inner_fit_overhead":
+        raise PreflightError("overhead_replay_event_kind_mismatch")
+    started = time.perf_counter()
+    thread_policy = _thread_env()
+    rss_start = psutil.Process().memory_info().rss
+    primitive_started = time.perf_counter()
+    primitive_completed = primitive_started
+    # Reproduce the canonical worker result-envelope construction. Queueing,
+    # process startup, dataset/preprocessing, fit and scoring are absent.
+    envelope = _inner_worker_result_envelope(
+        detail={"replacement_method": OVERHEAD_REPLAY_INNER_BOUNDARY},
+        started_cpu=time.process_time(), rss=rss_start,
+        available=psutil.virtual_memory().available, env=thread_policy,
+    )
+    sha256_canonical(envelope)
+    completed = time.perf_counter()
+    return {
+        "orchestration_started_monotonic": float(started),
+        "primitive_started_monotonic": float(primitive_started),
+        "primitive_completed_monotonic": float(primitive_completed),
+        "orchestration_completed_monotonic": float(completed),
+        "replacement_method": OVERHEAD_REPLAY_INNER_BOUNDARY,
+    }
+
+
 def _worker(queue, task: dict[str, Any], root_text: str, fixture: bool) -> None:
     isolate_process_group()
     env = _thread_env()
@@ -891,18 +935,10 @@ def _worker(queue, task: dict[str, Any], root_text: str, fixture: bool) -> None:
             detail = {"validation_scoring_seconds": 0.0, "fixture": True}
         else:
             detail = actual_fit_adapter(task, Path(root_text))
-        queue.put(
-            {
-                "ok": True,
-                "cpu_seconds": time.process_time() - started_cpu,
-                "rss_start": rss,
-                "rss_peak": psutil.Process().memory_info().rss,
-                "available_start": available,
-                "available_end": psutil.virtual_memory().available,
-                "thread_env": env,
-                "detail": detail,
-            }
-        )
+        queue.put(_inner_worker_result_envelope(
+            detail=detail, started_cpu=started_cpu, rss=rss,
+            available=available, env=env,
+        ))
     except BaseException as exc:
         queue.put(
             {

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
+from uuid import uuid4
 
 from creditrep.datasets.registry import find_repo_root
 from creditrep.config.loader import sha256_canonical
@@ -17,6 +19,20 @@ from creditrep.experiments.p7c4b2c_preflight import (
     run,
     validate_artifacts,
 )
+from creditrep.experiments.p7c4b2_overhead_measurement import (
+    atomic_create as atomic_create_measurement,
+    create_authorization as create_overhead_authorization,
+    create_environment as create_overhead_environment,
+    create_proposal as create_overhead_proposal,
+    run as run_overhead_measurement,
+    validate_run as validate_overhead_measurement_run,
+)
+from creditrep.protocols.p7c4b2_overhead_measurement import (
+    APPROVAL as OVERHEAD_APPROVAL,
+    MeasurementError,
+    build_plan as build_overhead_measurement_plan,
+)
+from creditrep.experiments.p7c4b2c_preflight import capture_environment, git_head
 from creditrep.experiments.p7c4b2b_preflight import (
     validate_artifacts as validate_inner_artifacts,
 )
@@ -26,12 +42,14 @@ from creditrep.protocols.p7c4b2a import load_manifest
 from creditrep.protocols.p7c4b2c import (
     P7C4B2CError,
     build_plan,
+    derive_overhead_mapping,
     project_validated,
     validate_combined_projection_identity,
     validate_combined_projection_sources,
     validate_plan,
 )
 from creditrep.strict_json import StrictJSONError, load_strict_json_object
+from creditrep.protocols.p7c4b2d import P7C4B2DError
 
 
 def _print(value):
@@ -50,6 +68,18 @@ def _read(path: Path) -> dict:
     return load_strict_json_object(path)
 
 
+def _atomic_json(path: Path, value: dict) -> None:
+    """Publish a reviewed artifact only after its complete JSON is durable."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(json.dumps(value, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -62,6 +92,13 @@ def main(argv: list[str] | None = None) -> int:
             "validate-artifacts",
             "project",
             "inspect-eligibility",
+            "derive-overhead",
+            "create-overhead-measurement-plan",
+            "create-overhead-target-environment",
+            "create-overhead-authorization-proposal",
+            "create-overhead-effective-authorization",
+            "run-overhead-measurement",
+            "validate-overhead-measurement",
         ),
     )
     parser.add_argument("--output", type=Path)
@@ -81,11 +118,59 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--inner-projection", type=Path)
     parser.add_argument("--inner-run", type=Path, action="append")
     parser.add_argument("--overhead-mapping", type=Path)
+    parser.add_argument("--overhead-measurement", type=Path)
+    parser.add_argument("--overhead-measurement-run", type=Path)
+    parser.add_argument("--measurement-plan", type=Path)
+    parser.add_argument("--created-utc")
+    parser.add_argument("--expires-utc")
+    parser.add_argument("--operator-approval")
+    parser.add_argument("--provider")
+    parser.add_argument("--region")
+    parser.add_argument("--instance-type")
+    parser.add_argument("--machine-id")
+    parser.add_argument("--hourly-price", type=float)
+    parser.add_argument("--currency")
+    parser.add_argument("--selected-mode", choices=("cpu_parallel_1", "cpu_parallel_2"))
     parser.add_argument("--price-input", type=Path)
     args = parser.parse_args(argv)
     root = find_repo_root()
     plan = _default_plan(root)
     try:
+        if args.command == "create-overhead-measurement-plan":
+            if not args.selected_mode or not args.output:
+                parser.error("measurement plan requires --selected-mode and --output")
+            value = build_overhead_measurement_plan(source_git_commit=git_head(root), scientific_plan_digest=plan["plan_digest"], selected_mode=args.selected_mode)
+            atomic_create_measurement(args.output, value); _print(value); return EXIT_OK
+        if args.command in {"create-overhead-target-environment", "create-overhead-authorization-proposal", "create-overhead-effective-authorization", "run-overhead-measurement"}:
+            if not args.measurement_plan:
+                parser.error("command requires --measurement-plan")
+            measurement_plan = _read(args.measurement_plan)
+            if args.command == "create-overhead-target-environment":
+                if not args.output:
+                    parser.error("environment requires --output")
+                if not all((args.provider, args.region, args.instance_type, args.machine_id, args.currency)) or args.hourly_price is None:
+                    parser.error("environment requires provider/region/instance/machine/price/currency")
+                captured = capture_environment(root)
+                machine = {"provider": args.provider, "region": args.region, "instance_type": args.instance_type, "machine_id": args.machine_id, "hourly_price": args.hourly_price, "currency": args.currency, "platform_digest": captured["environment_digest"]}
+                value = create_overhead_environment(measurement_plan, output_directory=args.run_dir[0] if args.run_dir else args.output.parent / "overhead-run", machine_identity=machine)
+            elif args.command == "create-overhead-authorization-proposal":
+                if not args.target_environment or not args.output:
+                    parser.error("proposal requires --target-environment and --output")
+                value = create_overhead_proposal(measurement_plan, _read(args.target_environment))
+            elif args.command == "create-overhead-effective-authorization":
+                if not args.target_environment or not args.authorization_proposal or not args.output or not args.created_utc or not args.expires_utc:
+                    parser.error("authorization controls are incomplete")
+                value = create_overhead_authorization(measurement_plan, _read(args.target_environment), _read(args.authorization_proposal), approval=args.operator_approval or "", created_utc=args.created_utc, expires_utc=args.expires_utc)
+            else:
+                if not args.target_environment or not args.authorization_proposal or not args.effective_authorization or not args.output:
+                    parser.error("measurement run controls are incomplete")
+                value = run_overhead_measurement(measurement_plan, _read(args.target_environment), _read(args.authorization_proposal), _read(args.effective_authorization), args.output)
+                _print(value); return EXIT_OK
+            atomic_create_measurement(args.output, value); _print(value); return EXIT_OK
+        if args.command == "validate-overhead-measurement":
+            if not args.overhead_measurement_run:
+                parser.error("validation requires --overhead-measurement-run")
+            value = validate_overhead_measurement_run(args.overhead_measurement_run); _print(value); return EXIT_OK
         if args.command == "create-plan":
             if args.output:
                 if args.output.exists():
@@ -247,7 +332,10 @@ def main(argv: list[str] | None = None) -> int:
             raw_inner = project_inner(
                 inner_records, evidence_scope="target_single_vm_measured"
             )
-            selected_mode = (overhead_mapping or {}).get("selected_mode")
+            selected_mode = (
+                args.selected_mode if args.command == "derive-overhead"
+                else (overhead_mapping or {}).get("selected_mode")
+            )
             selected = raw_inner.get(selected_mode, {})
             hours = selected.get("inner_fit_projection", {}).get(
                 "conditional_work_conserving_elapsed_hours", {}
@@ -302,6 +390,26 @@ def main(argv: list[str] | None = None) -> int:
             "source_git_commit": identity_report.get("source_git_commit"),
             "locked_plan_digest": plans[0].get("plan_digest"),
         }
+        if args.command == "derive-overhead":
+            if not args.overhead_measurement_run:
+                parser.error("derive-overhead requires --overhead-measurement-run")
+            if not args.selected_mode:
+                parser.error("derive-overhead requires --selected-mode")
+            measurement = validate_overhead_measurement_run(args.overhead_measurement_run)["measurement"]
+            if measurement.get("selected_mode") != args.selected_mode:
+                raise P7C4B2CError("selected_mode_measurement_mismatch")
+            mapping = derive_overhead_mapping(
+                measurement,
+                artifact_validation=combined_report,
+                plan=plans[0],
+                inner_projection=inner_projection,
+            )
+            if args.output:
+                if args.output.exists():
+                    raise P7C4B2CError("output_collision")
+                _atomic_json(args.output, mapping)
+            _print(mapping)
+            return EXIT_OK
         projection = project_validated(
             records,
             plans[0],
@@ -324,7 +432,7 @@ def main(argv: list[str] | None = None) -> int:
             }
         )
         return EXIT_OK if projection["execution_plan_eligible"] else EXIT_INCOMPLETE
-    except (P7C4B2CError, StrictJSONError) as exc:
+    except (P7C4B2CError, P7C4B2DError, MeasurementError, StrictJSONError) as exc:
         codes = str(exc).split(",")
         _print({"valid": False, "reason_codes": codes})
         return (

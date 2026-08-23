@@ -36,9 +36,11 @@ from creditrep.protocols.p7c4b2c import (
     OVERHEAD_METHOD_IDENTITY,
     P7C4B2CError,
     build_plan,
+    derive_overhead_mapping,
     eligibility,
     project_validated,
     overhead_artifact_digest,
+    overhead_measurement_digest,
     validate_canonical_plan,
     validate_plan,
     validate_combined_projection_sources,
@@ -788,23 +790,24 @@ def test_target_projection_requires_typed_inner_overhead_and_price_inputs():
         "source_artifact_hashes": ["b" * 64, "c" * 64],
     }
     references = sorted(["e" * 64, "f" * 64, "b" * 64, "c" * 64])
-    overhead = {
-        "schema_version": 1,
-        "artifact_type": "p7c4b2_outer_projection_overhead",
-        "source_git_commit": "d" * 40,
-        "locked_plan_digest": plan["plan_digest"],
+    measurement = {
+        "schema_version": 2,
+        "artifact_type": "p7c4b2_clean_orchestration_io_measurement",
+        "measurement_run_directory": "/validated/overhead-run",
+        "measurement_plan_digest": "9" * 64,
+        "implementation_git_commit": "9" * 40,
+        "locked_scientific_plan_digest": plan["plan_digest"],
         "selected_mode": "cpu_parallel_2",
-        "method_identity": OVERHEAD_METHOD_IDENTITY,
-        "event_counts": OVERHEAD_EVENT_COUNTS,
-        "event_overhead_seconds": {"canonical_orchestration_and_io": 5.0},
-        "outer_refits_parallel": True,
-        "source_evidence_references": references,
-        "source_evidence_digest": sha256_canonical(
-            {"source_evidence_references": references}
-        ),
-        "reviewed_creation_timestamp": "2026-08-13T00:00:00Z",
+        "measurement_boundary": "enclosing_external_orchestration_and_io_minus_excluded_primitive",
+        "measured_task_ids": [str(i) * 64 for i in range(1, 5)],
+        "measured_task_set_digest": sha256_canonical(sorted([str(i) * 64 for i in range(1, 5)])),
+        "observed_event_counts": {"inner_fit_overhead": 2, "outer_refit_overhead": 2},
+        "observed_event_overhead_seconds": {"inner_fit_overhead": 1.0, "outer_refit_overhead": 1.0},
+        "excluded_non_additive_components": ["preprocessing_elapsed_seconds", "model_fit_elapsed_seconds", "prediction_elapsed_seconds", "metric_elapsed_seconds", "artifact_write_elapsed_seconds", "other_measured_orchestration_elapsed_seconds", "worker_process_startup_elapsed_seconds", "task_dispatch_or_queue_elapsed_seconds", "measured_phase_elapsed_seconds", "bounded_observed_elapsed_over_ideal_capacity_seconds"],
+        "run_evidence_digest": "8" * 64,
     }
-    overhead["artifact_digest"] = overhead_artifact_digest(overhead)
+    measurement["measurement_digest"] = overhead_measurement_digest(measurement)
+    overhead = derive_overhead_mapping(measurement, artifact_validation=validation, plan=plan, inner_projection=inner)
     price = {
         "price_per_hour": 0.26,
         "currency": "USD",

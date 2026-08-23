@@ -144,12 +144,15 @@ EFFECTIVE_AUTHORIZATION_SCHEMA_VERSION = 1
 EFFECTIVE_AUTHORIZATION_TYPE = "effective_authorization"
 TARGET_CANARY_APPROVAL = "APPROVE_P7C4B2D_TARGET_CANARY"
 TARGET_PROJECTION_PREFLIGHT_APPROVAL = "APPROVE_P7C4B2_TARGET_PROJECTION_PREFLIGHT"
+TARGET_OVERHEAD_MEASUREMENT_APPROVAL = "APPROVE_P7C4B2_TARGET_OVERHEAD_MEASUREMENT"
 TARGET_CANARY_STAGE = "target_canary"
 TARGET_PROJECTION_PREFLIGHT_STAGE = "target_projection_preflight"
+TARGET_OVERHEAD_MEASUREMENT_STAGE = "target_overhead_measurement"
 TARGET_EXECUTION_STAGES = frozenset(
     {
         TARGET_CANARY_STAGE,
         TARGET_PROJECTION_PREFLIGHT_STAGE,
+        TARGET_OVERHEAD_MEASUREMENT_STAGE,
     }
 )
 MAX_AUTHORIZATION_DURATION_SECONDS = 24 * 60 * 60
@@ -408,6 +411,8 @@ def required_stage_datasets(
         if task_datasets != OUTER_PROJECTION_RUNTIME_DATASETS:
             raise P7C4B2DError("outer_plan_dataset_coverage_mismatch")
         return OUTER_PROJECTION_RUNTIME_DATASETS
+    if execution_stage == TARGET_OVERHEAD_MEASUREMENT_STAGE:
+        return ()
     raise P7C4B2DError("invalid_execution_stage")
 
 
@@ -706,6 +711,148 @@ def normalize_target_output(namespace: Any, repo_root: Path) -> str:
     if not safe or normalized is None:
         raise P7C4B2DError("unsafe_output_namespace")
     return normalized
+
+
+def _overhead_control_digest(value: dict[str, Any], field: str) -> str:
+    return canonical_digest(value, field)
+
+
+def collect_overhead_measurement_environment(
+    plan: dict[str, Any], *, output_directory: Path,
+    machine_identity: dict[str, Any], repo_root: Path | None = None,
+    captured_utc: str | None = None,
+) -> dict[str, Any]:
+    """B2d-owned environment for the bounded overhead-only stage."""
+    from creditrep.protocols.p7c4b2_overhead_measurement import RESOURCE_POLICY, validate_plan
+    validate_plan(plan)
+    root = (repo_root or find_repo_root()).resolve()
+    normalized = normalize_target_output(output_directory, root)
+    head = subprocess.run(
+        ["git", "-c", f"safe.directory={root.as_posix()}", "rev-parse", "HEAD"],
+        cwd=root, capture_output=True, text=True, check=False,
+    ).stdout.strip()
+    if head != plan["implementation_git_commit"]:
+        raise P7C4B2DError("git_provenance_mismatch")
+    machine_fields = {"provider", "region", "instance_type", "machine_id", "hourly_price", "currency", "platform_digest"}
+    if (
+        not isinstance(machine_identity, dict) or set(machine_identity) != machine_fields
+        or any(not isinstance(machine_identity.get(key), str) or not machine_identity[key].strip() for key in ("provider", "region", "instance_type", "machine_id", "currency"))
+        or not isinstance(machine_identity.get("hourly_price"), (int, float))
+        or isinstance(machine_identity.get("hourly_price"), bool)
+        or not math.isfinite(float(machine_identity["hourly_price"]))
+        or machine_identity["hourly_price"] <= 0
+        or machine_identity["hourly_price"] * RESOURCE_POLICY["maximum_runtime_hours"] > RESOURCE_POLICY["maximum_monetary_budget"]
+        or SHA256_RE.fullmatch(str(machine_identity.get("platform_digest", ""))) is None
+    ):
+        raise P7C4B2DError("missing_target_environment_metadata")
+    value = {
+        "schema_version": 1, "artifact_type": "p7c4b2_overhead_target_environment",
+        "execution_stage": TARGET_OVERHEAD_MEASUREMENT_STAGE,
+        "implementation_git_commit": head, "plan_digest": plan["plan_digest"],
+        "selected_mode": plan["selected_mode"], "output_directory": normalized,
+        "machine_identity": machine_identity, "resource_policy": RESOURCE_POLICY,
+        "captured_utc": captured_utc or datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+    }
+    value["environment_digest"] = _overhead_control_digest(value, "environment_digest")
+    return value
+
+
+def render_overhead_measurement_proposal(plan: dict[str, Any], environment: dict[str, Any]) -> dict[str, Any]:
+    value = {
+        "schema_version": 1, "artifact_type": "p7c4b2_overhead_authorization_proposal",
+        "execution_stage": TARGET_OVERHEAD_MEASUREMENT_STAGE,
+        "environment_digest": environment.get("environment_digest"),
+        "implementation_git_commit": plan.get("implementation_git_commit"),
+        "plan_digest": plan.get("plan_digest"), "selected_mode": plan.get("selected_mode"),
+        "output_directory": environment.get("output_directory"),
+        "resource_policy": environment.get("resource_policy"),
+    }
+    value["proposal_digest"] = _overhead_control_digest(value, "proposal_digest")
+    return value
+
+
+def validate_overhead_measurement_controls(
+    environment: dict[str, Any], proposal: dict[str, Any],
+    authorization: dict[str, Any], plan: dict[str, Any], *,
+    repo_root: Path | None = None, require_live_git: bool = True,
+    require_current: bool = False,
+) -> dict[str, Any]:
+    from creditrep.protocols.p7c4b2_overhead_measurement import RESOURCE_POLICY, validate_plan
+    validate_plan(plan)
+    env_fields = {"schema_version", "artifact_type", "execution_stage", "implementation_git_commit", "plan_digest", "selected_mode", "output_directory", "machine_identity", "resource_policy", "captured_utc", "environment_digest"}
+    proposal_fields = {"schema_version", "artifact_type", "execution_stage", "environment_digest", "implementation_git_commit", "plan_digest", "selected_mode", "output_directory", "resource_policy", "proposal_digest"}
+    auth_fields = {"schema_version", "artifact_type", "execution_stage", "environment_digest", "proposal_digest", "implementation_git_commit", "plan_digest", "selected_mode", "output_directory", "resource_policy", "operator_approval", "created_utc", "expires_utc", "authorization_digest"}
+    codes: list[str] = []
+    if not isinstance(environment, dict) or set(environment) != env_fields or not isinstance(proposal, dict) or set(proposal) != proposal_fields or not isinstance(authorization, dict) or set(authorization) != auth_fields:
+        codes.append("measurement_control_schema_invalid")
+    if codes:
+        return {"valid": False, "reason_codes": codes}
+    if environment["environment_digest"] != _overhead_control_digest(environment, "environment_digest") or proposal["proposal_digest"] != _overhead_control_digest(proposal, "proposal_digest") or authorization["authorization_digest"] != _overhead_control_digest(authorization, "authorization_digest"):
+        codes.append("measurement_control_digest_mismatch")
+    common = {"execution_stage": TARGET_OVERHEAD_MEASUREMENT_STAGE, "implementation_git_commit": plan["implementation_git_commit"], "plan_digest": plan["plan_digest"], "selected_mode": plan["selected_mode"], "resource_policy": RESOURCE_POLICY}
+    if any(any(item.get(k) != v for k, v in common.items()) for item in (environment, proposal, authorization)):
+        codes.append("measurement_control_identity_mismatch")
+    if proposal["environment_digest"] != environment["environment_digest"] or authorization["environment_digest"] != environment["environment_digest"] or authorization["proposal_digest"] != proposal["proposal_digest"]:
+        codes.append("measurement_control_identity_mismatch")
+    if len({environment["output_directory"], proposal["output_directory"], authorization["output_directory"]}) != 1:
+        codes.append("measurement_output_mismatch")
+    root = (repo_root or find_repo_root()).resolve()
+    try:
+        if normalize_target_output(environment["output_directory"], root) != environment["output_directory"]:
+            codes.append("measurement_output_mismatch")
+    except P7C4B2DError as exc:
+        codes.append(str(exc))
+    if authorization["operator_approval"] != TARGET_OVERHEAD_MEASUREMENT_APPROVAL:
+        codes.append("measurement_approval_missing")
+    machine = environment.get("machine_identity")
+    if (
+        not isinstance(machine, dict)
+        or set(machine) != {"provider", "region", "instance_type", "machine_id", "hourly_price", "currency", "platform_digest"}
+        or not isinstance(machine.get("hourly_price"), (int, float))
+        or isinstance(machine.get("hourly_price"), bool)
+        or not math.isfinite(float(machine.get("hourly_price", float("nan"))))
+        or machine.get("hourly_price", 0) <= 0
+        or machine.get("hourly_price", 0) * RESOURCE_POLICY["maximum_runtime_hours"] > RESOURCE_POLICY["maximum_monetary_budget"]
+        or SHA256_RE.fullmatch(str(machine.get("platform_digest", ""))) is None
+    ):
+        codes.append("missing_target_environment_metadata")
+    try:
+        created = datetime.fromisoformat(authorization["created_utc"].replace("Z", "+00:00")); expires = datetime.fromisoformat(authorization["expires_utc"].replace("Z", "+00:00"))
+        captured = datetime.fromisoformat(environment["captured_utc"].replace("Z", "+00:00"))
+        if any(x.tzinfo is None for x in (created, expires, captured)) or expires <= created or expires - created > timedelta(hours=1):
+            raise ValueError
+        if require_current:
+            now = datetime.now(UTC)
+            if created > now + timedelta(seconds=5) or expires <= now:
+                codes.append("measurement_authorization_expired")
+    except (ValueError, AttributeError):
+        codes.append("measurement_authorization_time_invalid")
+    if require_live_git:
+        head = subprocess.run(["git", "-c", f"safe.directory={root.as_posix()}", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=False).stdout.strip()
+        if head != plan["implementation_git_commit"]:
+            codes.append("git_provenance_mismatch")
+    return {"valid": not codes, "reason_codes": sorted(set(codes))}
+
+
+def create_overhead_measurement_authorization(
+    plan: dict[str, Any], environment: dict[str, Any], proposal: dict[str, Any], *,
+    operator_approval: str, created_utc: str, expires_utc: str,
+    repo_root: Path | None = None,
+) -> dict[str, Any]:
+    value = {
+        "schema_version": 1, "artifact_type": "p7c4b2_overhead_effective_authorization",
+        "execution_stage": TARGET_OVERHEAD_MEASUREMENT_STAGE,
+        "environment_digest": environment.get("environment_digest"), "proposal_digest": proposal.get("proposal_digest"),
+        "implementation_git_commit": plan.get("implementation_git_commit"), "plan_digest": plan.get("plan_digest"),
+        "selected_mode": plan.get("selected_mode"), "output_directory": environment.get("output_directory"),
+        "resource_policy": environment.get("resource_policy"), "operator_approval": operator_approval,
+        "created_utc": created_utc, "expires_utc": expires_utc,
+    }
+    value["authorization_digest"] = _overhead_control_digest(value, "authorization_digest")
+    report = validate_overhead_measurement_controls(environment, proposal, value, plan, repo_root=repo_root, require_current=True)
+    if not report["valid"]:
+        raise P7C4B2DError(",".join(report["reason_codes"]))
+    return value
 
 
 def _validate_values(environment: dict[str, Any]) -> list[str]:
@@ -1025,6 +1172,8 @@ def required_operator_approval(execution_stage: str) -> str:
         return TARGET_CANARY_APPROVAL
     if execution_stage == TARGET_PROJECTION_PREFLIGHT_STAGE:
         return TARGET_PROJECTION_PREFLIGHT_APPROVAL
+    if execution_stage == TARGET_OVERHEAD_MEASUREMENT_STAGE:
+        return TARGET_OVERHEAD_MEASUREMENT_APPROVAL
     raise P7C4B2DError("invalid_execution_stage")
 
 
