@@ -1,6 +1,6 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. Nội dung P0 của P7C.7A đã được khóa bởi quyết định con người; patch materialization hiệu chỉnh với review-candidate digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c` vẫn under review và chưa phải repository freeze. Patch bind P7A, Protocol A, exact MLP 24/48/48 candidate/BN scope, RMSProp, inner early stopping, complete-outer-train refit, common-seed-basis policy, ROC-AUC selector, accepted P5C exact tie-break, metrics, aggregation và acceptance lifecycle. Concrete scientific seed realization chưa tồn tại: future canonical task manifest phải review/freeze/digest-bind seed values hoặc một versioned derivation identity, còn runner chỉ được consume. SD denominator/partial-Gini formula còn pending downstream. Canonical runner/task manifest chưa được triển khai; timing/projection/plan mới chưa được tạo và canonical execution chưa được authorize/submit. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A scientific contract đã repository-lock ở Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.1 implementation under review hiện materialize policy `P7_CANONICAL_COMMON_SEED_V1`, 54,000 deterministic inner logical-fit definitions và 270 outer-refit slots có explicit deferred state từ locked P7A/B2a inputs. Candidate ID bị loại khỏi common inner seed payload; task identity không chứa VM/shard/attempt metadata. Implementation/plan bundle chưa repository-freeze, outer refits chưa executable và canonical runner chưa được triển khai. Timing/projection/execution plan mới chưa được tạo và canonical execution chưa được authorize/submit. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
 
 ## Replication core
 
@@ -27,7 +27,7 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là thiết kế canonical task manifest và runner để chỉ tiêu thụ locked scientific contract, sau đó chạy deterministic fixture/tiny-synthetic integration và Linux regression. Đây chưa phải quyền chạy real data.
+- Bước kế tiếp là independent Linux review/freeze P7C.7B.1 task-plan implementation, sau đó triển khai runner chỉ consume plan đã frozen và chạy deterministic fixture/tiny-synthetic integration. Đây chưa phải quyền chạy real data.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 
