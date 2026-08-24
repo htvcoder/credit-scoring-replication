@@ -1,5 +1,11 @@
 # Nền tảng huấn luyện MLP (P6A)
 
+> **Canonical Phase-7 boundary:** tài liệu này mô tả historical P6A validation
+> implementation. Human-approved contract content in the under-review patch
+> `configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml` yêu cầu
+> RMSProp và các semantics canonical khác mà future runner phải triển khai;
+> Adam/AdamW support hiện tại không phải canonical scientific policy.
+
 P6A xây dựng hợp đồng và trainer PyTorch tối thiểu để P6B có thể chốt MLP-1/3/5, còn P6C tích hợp chúng vào nested CV. Đây không phải core replication, không tạo kết quả khoa học, và mọi metadata/history P6A là `publishable: false`, với `result_scope: mlp_training_validation`.
 
 ## Phạm vi và dependency

@@ -1,5 +1,14 @@
 # P7 canonical execution authorization and launch preparation
 
+> **Supersession boundary (2026-08-24):** this runbook documents the historical
+> pre-runner schema-2 plan and `VALIDATED_PRE_RUNNER_EXECUTION_RC`. The
+> human-approved P7C.7A content is represented by an under-review contract
+> patch; the schema-2 plan remains valid
+> historical evidence but is not applicable to the future runner. Future B2f
+> schemas must bind the scientific-contract digest, canonical task-manifest
+> digest, and validated runner identity before a new execution RC or approval is
+> possible.
+
 This is a control-plane runbook, not a scientific-execution runbook. The
 Linux real-artifact rehearsal passed G1--G9 on frozen release candidate
 `c3e1ce32113d7bccd3653a6b65499ef917656c32`. Its combined-projection digest is

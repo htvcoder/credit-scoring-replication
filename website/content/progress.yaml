@@ -3,9 +3,9 @@ project:
   last_completed_phase: 6
   current_phase: 7
   next_phase: 7
-  updated_at: "2026-08-23"
-  current_phase7_boundary: "P7_EXECUTION_RC c3e1ce32113d7bccd3653a6b65499ef917656c32; local stabilization, filesystem full-path, CLI operator path, and Linux real-artifact zero-compute rehearsal G1-G9 passed. The schema-2 plan is eligible but pending_human_approval. Canonical scientific execution is not authorized, not submitted, and the full workload has not executed. Next control layer: separate canonical execution authorization and launch preparation."
-  current_status_summary: "P7 execution evidence chain is validated: local stabilization, filesystem full-path, CLI operator path, and Linux real-artifact zero-compute rehearsal G1-G9 passed on frozen P7_EXECUTION_RC c3e1ce32113d7bccd3653a6b65499ef917656c32. A complete combined projection and schema-2 execution plan are eligible, but the plan remains pending_human_approval. Canonical authorization is under validation; canonical scientific execution is not authorized or submitted, and the full workload has not executed."
+  updated_at: "2026-08-24"
+  current_phase7_boundary: "The approved Phase-7 MLP scientific-contract content is locked by human decision. Its corrected materialization is an under-review patch with review-candidate digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c, not a repository-history freeze. The existing P5C exact candidate tie-break is restored. Concrete scientific seed realization does not exist yet and must be separately reviewed and frozen in the future canonical task manifest; the runner may only consume it. Repetition-SD denominator and partial-Gini formula remain downstream reporting decisions. The canonical runner and task manifest are not implemented; new RMSProp/full-refit timing, combined projection, execution plan, execution RC, approval, authorization, submission, and scientific workload remain pending. Git c3e1ce32113d7bccd3653a6b65499ef917656c32 remains the VALIDATED_PRE_RUNNER_EXECUTION_RC and historical evidence only."
+  current_status_summary: "P7C.7A remains in progress while the corrected scientific-contract patch undergoes independent review. The human-approved P0 content is locked and the fail-closed candidate contract binds P7A, exact 24/48/48 B2a candidate/BN identities, Protocol A, RMSProp training, complete-outer-train refit, common-seed-basis policy, ROC-AUC selection, metrics, retry boundaries, aggregation, and acceptance lifecycle without inventing seed or SD formulas. Canonical execution and scientific execution chưa bắt đầu and remain pending/NO-GO: no runner, real-data training, timing rerun, new projection/plan, authorization, submission, or scientific execution occurred. Phase 7 remains in progress."
 status_enum:
   - planned
   - next
@@ -193,7 +193,7 @@ phases:
     numeric_id: 7
     title: "Core replication run"
     status: "in_progress"
-    summary: "P7C.3 và fresh P7C.4B.2 target canary đã operationally accepted ở phạm vi engineering non-publishable. Target inner-fit chưa chạy. Outer P1 projection-preflight cũ đã fail-closed vì partial AC/GMC dataset binding; failed evidence được giữ nguyên và không phải scientific result. Fresh post-merge common-SHA evidence là bắt buộc. Scientific coverage/projection và canonical execution vẫn NO-GO/chưa authorized; chưa có scientific result mới."
+    summary: "Nội dung P0 của canonical MLP scientific contract đã được khóa bởi quyết định của con người; patch materialization hiệu chỉnh vẫn đang review và chưa phải repository freeze. Canonical runner/task manifest chưa được triển khai; RMSProp/full-refit timing mới chưa chạy, projection/plan mới chưa tạo và canonical execution vẫn chưa được approval/authorize/submit. Historical preflight/timing evidence được giữ nguyên provenance nhưng không tự động áp dụng cho contract mới; chưa có scientific result mới."
     tasks:
       - "P7A: khóa protocol/candidate manifest và kiểm tra integrity trước pilot."
       - "P7B: chạy feasibility pilot non-publishable; không dùng predictive performance để quyết định inclusion."
@@ -213,7 +213,7 @@ phases:
         summary: "P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable."
       - id: "P7C"
         status: "in_progress"
-        summary: "P7C vẫn đang thực hiện. P7C.3 đã completed với canonical `vm-run-003`; P7C.4–P7C.7 còn chưa hoàn tất và scientific execution chưa bắt đầu. `vm-run-001` là historical/non-canonical, `vm-run-002` là historical invalid; không dùng hai artifact này cho workload projection hoặc kết luận khoa học."
+        summary: "P7C vẫn đang thực hiện. Nội dung khoa học P7C.7A đã được khóa bởi quyết định của con người, nhưng patch materialization hiệu chỉnh vẫn under review; canonical task manifest, runner, deterministic integration/regression, timing/projection mới, plan mới và execution RC refreeze vẫn pending. Scientific execution chưa bắt đầu. `vm-run-001` là historical/non-canonical, `vm-run-002` là historical invalid; không dùng hai artifact này cho workload projection hoặc kết luận khoa học."
       - id: "P7C.1"
         status: "completed"
         summary: "Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result."
@@ -264,7 +264,13 @@ phases:
         summary: "Fresh controlled target canary `p7c4b2d-target-rerun-01` completed and was operationally accepted: immutable launch record, one-time submission receipt, exact 4/4 authorized tasks, telemetry, completion marker và public validation đều hợp lệ. Đây không phải scientific execution/result và không làm scientific projection hay canonical execution eligible."
       - id: "P7C.4B.2f"
         status: "in_progress"
-        summary: "Separate canonical execution approval and zero-submit launch-preparation control layer is under human review. It binds the eligible schema-2 plan and frozen release candidate to a validated target machine profile, but no real approval, authorization, submission, or scientific workload has occurred."
+        summary: "Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred."
+      - id: "P7C.7"
+        status: "in_progress"
+        summary: "Unified final readiness remains in progress. Human-approved MLP contract content is locked while the corrected patch remains under review; canonical task manifest, runner, deterministic tests/integration, independent Linux regression, new timing/projection compatibility evidence, real-artifact zero-compute rehearsal and execution-RC refreeze remain required."
+      - id: "P7C.7A"
+        status: "in_progress"
+        summary: "Human-approved P0 contract content is locked; the corrected materialization patch with review-candidate digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c remains under review and is not yet frozen in repository history. The accepted P5C exact-score/canonical-parameter-JSON/candidate-index tie-break is restored. Scientific seed realization remains a separately reviewed future task-manifest freeze responsibility; runner seed choice or derivation is forbidden. SD denominator and partial-Gini formula are downstream pending decisions. No runner, task manifest, concrete scientific seeds, real-data training, timing, projection, execution plan, approval, authorization or submission was created."
   - id: "Phase 8"
     numeric_id: 8
     title: "Modern reassessment"

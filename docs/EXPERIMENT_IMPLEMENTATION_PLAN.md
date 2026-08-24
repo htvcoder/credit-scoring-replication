@@ -431,7 +431,7 @@ Generated from website/content/progress.yaml. Do not edit manually.
 - Last completed phase: Phase 6
 - Current phase: Phase 7
 - Next phase: Phase 7 - Core replication run
-- Updated at: 2026-08-23
+- Updated at: 2026-08-24
 
 | Phase | Status | Milestone tag |
 | --- | --- | --- |
@@ -471,7 +471,7 @@ Phase 6 checkpoints:
 Phase 7 checkpoints:
 - P7A: Completed - Protocol bất biến, candidate manifest P7B, provenance Table 2/3, CART-A Grid 2 approved cho pilot non-publishable, validator và CLI đã hoàn thành; final scientific search space chờ P7B closeout.
 - P7B: Completed - P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable.
-- P7C: In Progress - P7C vẫn đang thực hiện. P7C.3 đã completed với canonical `vm-run-003`; P7C.4–P7C.7 còn chưa hoàn tất và scientific execution chưa bắt đầu. `vm-run-001` là historical/non-canonical, `vm-run-002` là historical invalid; không dùng hai artifact này cho workload projection hoặc kết luận khoa học.
+- P7C: In Progress - P7C vẫn đang thực hiện. Nội dung khoa học P7C.7A đã được khóa bởi quyết định của con người, nhưng patch materialization hiệu chỉnh vẫn under review; canonical task manifest, runner, deterministic integration/regression, timing/projection mới, plan mới và execution RC refreeze vẫn pending. Scientific execution chưa bắt đầu. `vm-run-001` là historical/non-canonical, `vm-run-002` là historical invalid; không dùng hai artifact này cho workload projection hoặc kết luận khoa học.
 - P7C.1: Completed - Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result.
 - P7C.2: Completed - RF/XGBoost engineering-feasibility và protocol decision đã completed: immutable 60-fit pilot 60/60 completed, artifact validated; final full P7A/Table-2 grids RF 30 và XGBoost 108 candidates đã khóa.
 - P7C.2.1: Completed - Immutable 60-fit plan, runner, CLI, atomic artifacts, telemetry, resume/retry và artifact validator đã hoàn thành và qua acceptance tests.
@@ -488,7 +488,9 @@ Phase 7 checkpoints:
 - P7C.4B.2c: Completed - Implementation completed / valid target result pending — historical outer P1 attempt failed after 9 AC tasks because its environment bound only AC/GMC. Failed evidence is retained and terminal-invalid; there is no valid projection result. Closed-world six-dataset binding and transient-unit receipt recovery hotfix is under review; fresh post-merge evidence is required and canonical execution remains NO-GO.
 - P7C.4B.2d: Completed - Fresh target environment, proposal và effective authorization cho canary `p7c4b2d-target-rerun-01` đã cross-validate với Git/source, AC/GMC input identity, locked runtime inputs, mode, resource scope và bốn task. Authorization đã hết scope tại canary và không authorize canonical scientific execution; canonical execution vẫn NO-GO.
 - P7C.4B.2e: Completed - Fresh controlled target canary `p7c4b2d-target-rerun-01` completed and was operationally accepted: immutable launch record, one-time submission receipt, exact 4/4 authorized tasks, telemetry, completion marker và public validation đều hợp lệ. Đây không phải scientific execution/result và không làm scientific projection hay canonical execution eligible.
-- P7C.4B.2f: In Progress - Separate canonical execution approval and zero-submit launch-preparation control layer is under human review. It binds the eligible schema-2 plan and frozen release candidate to a validated target machine profile, but no real approval, authorization, submission, or scientific workload has occurred.
+- P7C.4B.2f: In Progress - Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred.
+- P7C.7: In Progress - Unified final readiness remains in progress. Human-approved MLP contract content is locked while the corrected patch remains under review; canonical task manifest, runner, deterministic tests/integration, independent Linux regression, new timing/projection compatibility evidence, real-artifact zero-compute rehearsal and execution-RC refreeze remain required.
+- P7C.7A: In Progress - Human-approved P0 contract content is locked; the corrected materialization patch with review-candidate digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c remains under review and is not yet frozen in repository history. The accepted P5C exact-score/canonical-parameter-JSON/candidate-index tie-break is restored. Scientific seed realization remains a separately reviewed future task-manifest freeze responsibility; runner seed choice or derivation is forbidden. SD denominator and partial-Gini formula are downstream pending decisions. No runner, task manifest, concrete scientific seeds, real-data training, timing, projection, execution plan, approval, authorization or submission was created.
 
 Current scope limits:
 - Core replication has not run.

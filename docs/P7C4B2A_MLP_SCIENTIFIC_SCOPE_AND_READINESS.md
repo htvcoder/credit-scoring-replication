@@ -1,5 +1,12 @@
 # P7C.4B.2a — MLP scientific scope and execution readiness
 
+> **Current canonical binding:** the under-review P7C.7A patch preserves this exact resolved
+> 24/48/48 candidate and BN digest inside
+> `configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml`. This B2a
+> record remains the candidate-list authority; its historical compute and
+> authorization fields do not define the future runner or execution plan. This
+> binding is not yet a repository-history freeze.
+
 ## Approved scientific decisions
 
 `DR-P7C-03` is approved as the balanced/recommended reduced deterministic subset:

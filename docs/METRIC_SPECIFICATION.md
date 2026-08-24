@@ -1,5 +1,13 @@
 # Metric specification Phase 4
 
+> **Canonical Phase-7 boundary:** production P4 implementation vẫn giữ nguyên,
+> nhưng exact benchmark-compatible Partial-Gini formula trong canonical MLP
+> contract patch under review có status `PENDING_POSTPROCESSING_FORMULA_LOCK`.
+> Repetition SD denominator cũng được defer thay vì ngầm khóa `ddof`. Các trạng thái này
+> không block runner/task implementation nếu immutable outer predictions được
+> giữ, nhưng block scientific acceptance của Partial-Gini result. Numeric EMP
+> tiếp tục `unsupported`/`null` vì thiếu economic inputs.
+
 ## 1. Phạm vi Phase 4
 
 Phase 4 xác minh metric dự báo và metric kinh doanh trước khi chạy core replication. Phase này không tạo scientific results.
