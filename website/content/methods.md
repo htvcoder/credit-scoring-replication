@@ -1,6 +1,6 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A scientific contract đã repository-lock ở Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.1 task plan đã frozen ở Git `9dfd7249b5e937564d38f9511ed89048ea833fae`, materialize policy `P7_CANONICAL_COMMON_SEED_V1`, 54,000 deterministic inner logical-fit definitions và 270 outer-refit slots có explicit deferred state. P7C.7C.1 single-inner runner đang under review: runner chỉ consume một frozen inner task và in-memory tiny fixture, kết quả luôn mang `execution_class = SYNTHETIC_VALIDATION`. Real-data adapter, batch executor và outer-refit materializer chưa được triển khai. Timing/projection/execution plan mới chưa được tạo và canonical execution chưa được authorize/submit. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A scientific contract đã repository-lock ở Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, P7C.7B.1 task plan đã frozen ở Git `9dfd7249b5e937564d38f9511ed89048ea833fae`, và P7C.7C.1 synthetic-only single-inner runner đã frozen ở Git `d0dea52b96f88c720b1d54fb8230d9b3d15320b0`. P7C.7C.2 static modulo shard/bounded serial batch executor đang under review: zero-compute audit bao phủ 54,000 logical-fit identities nhưng mỗi batch chỉ chạy tối đa sáu tiny synthetic fits, tối đa hai fresh attempts và luôn mang `execution_class = SYNTHETIC_VALIDATION`. Real-data adapter, production batch/concurrency, canonical resume và outer-refit materializer chưa được triển khai. Timing/projection/execution plan mới chưa được tạo và canonical execution chưa được authorize/submit. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
 
 ## Replication core
 
@@ -27,7 +27,7 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là independent review P7C.7C.1 single-inner runner và xác nhận deterministic fixture/tiny-synthetic integration. Runner chưa có real-data adapter hoặc batch executor; đây không phải quyền chạy real data.
+- Bước kế tiếp là independent review P7C.7C.2 static-shard/bounded synthetic batch executor. Executor chưa có real-data adapter, production concurrency hoặc resume; đây không phải quyền chạy real data hay canonical workload.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 
