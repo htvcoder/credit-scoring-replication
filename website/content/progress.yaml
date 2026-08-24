@@ -4,8 +4,8 @@ project:
   current_phase: 7
   next_phase: 7
   updated_at: "2026-08-24"
-  current_phase7_boundary: "The Phase-7 MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. P7C.7B.1 now has an under-review zero-compute implementation for the approved P7_CANONICAL_COMMON_SEED_V1 realization, 54,000 executable inner logical-fit definitions and 270 deferred outer-refit slots; the implementation and generated plan are not repository-frozen. No persistent canonical plan bundle, outer executable fit, runner, real-data training, new timing, projection, execution plan, execution RC, approval, authorization, submission, or scientific workload exists. Git c3e1ce32113d7bccd3653a6b65499ef917656c32 remains the VALIDATED_PRE_RUNNER_EXECUTION_RC and historical evidence only."
-  current_status_summary: "P7C.7A is completed by the locked scientific-contract commit. P7C.7B.1 task-plan implementation is under review: it binds P7A and the exact B2a 24/48/48 candidate identities, materializes reviewed schedule-invariant candidate-independent inner seed bundles, defines 54,000 inner logical fits, and keeps all 270 outer refits explicitly deferred pending validated selection and epoch evidence. Canonical execution remains pending/NO-GO: no runner, real-data access, training, timing rerun, projection, execution plan, authorization or submission; scientific execution chưa bắt đầu. Phase 7 remains in progress."
+  current_phase7_boundary: "The Phase-7 MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. P7C.7B.1 is completed and frozen at Git 9dfd7249b5e937564d38f9511ed89048ea833fae with scientific-content digest c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40 and bundle digest 5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546. P7C.7C.1 is under review: its synthetic-only single-inner runner consumes one frozen task and has no real-data resolver or batch surface. No real canonical fit, outer executable fit, new timing, projection, execution plan, execution RC, approval, authorization, submission, or scientific workload exists."
+  current_status_summary: "P7C.7A scientific contract and P7C.7B.1 canonical task plan are locked. P7C.7C.1 canonical single-inner runner implementation is in progress/under review and is validated only with a deterministic tiny synthetic fixture; its artifacts are explicitly SYNTHETIC_VALIDATION and non-scientific. The real-data adapter, batch executor and outer-refit materializer are not implemented. Canonical execution remains pending/NO-GO: no real-data training, timing rerun, projection, execution plan, authorization or submission; scientific execution chưa bắt đầu. Phase 7 remains in progress."
 status_enum:
   - planned
   - next
@@ -193,7 +193,7 @@ phases:
     numeric_id: 7
     title: "Core replication run"
     status: "in_progress"
-    summary: "Canonical MLP scientific contract đã repository-lock ở Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf. P7C.7B.1 task-plan/seed-realization implementation đang under review, định nghĩa 54,000 inner logical fits và 270 deferred outer slots nhưng chưa repository-freeze plan bundle; canonical runner chưa được triển khai. RMSProp/full-refit timing mới chưa chạy, projection/execution plan mới chưa tạo và canonical execution vẫn chưa được approval/authorize/submit. Historical evidence giữ nguyên provenance; chưa có scientific result mới."
+    summary: "Canonical MLP scientific contract đã repository-lock ở Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf và P7C.7B.1 task plan đã frozen ở Git 9dfd7249b5e937564d38f9511ed89048ea833fae. P7C.7C.1 single-inner runner đang under review với synthetic-only validation; real-data adapter, batch executor và outer-refit materializer chưa được triển khai. RMSProp/full-refit timing mới chưa chạy, projection/execution plan mới chưa tạo và canonical execution vẫn chưa được approval/authorize/submit. Historical evidence giữ nguyên provenance; chưa có scientific result mới."
     tasks:
       - "P7A: khóa protocol/candidate manifest và kiểm tra integrity trước pilot."
       - "P7B: chạy feasibility pilot non-publishable; không dùng predictive performance để quyết định inclusion."
@@ -213,7 +213,7 @@ phases:
         summary: "P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable."
       - id: "P7C"
         status: "in_progress"
-        summary: "P7C vẫn đang thực hiện. P7C.7A scientific contract đã repository-lock; P7C.7B.1 task-plan/seed-realization implementation đang under review với 54,000 inner identities và 270 outer slots deferred, chưa repository-freeze plan bundle. Canonical runner, independent Linux regression, timing/projection mới, execution plan mới và execution RC refreeze vẫn pending. Scientific execution chưa bắt đầu; historical `vm-run-001`/`vm-run-002` không được dùng cho kết luận khoa học."
+        summary: "P7C vẫn đang thực hiện. P7C.7A scientific contract và P7C.7B.1 canonical task plan đã repository-lock. P7C.7C.1 single-inner runner đang under review, chỉ có synthetic validation và không có real-data resolver/batch execution. Independent runner review, timing/projection mới, execution plan mới và execution RC refreeze vẫn pending. Scientific execution chưa bắt đầu; historical `vm-run-001`/`vm-run-002` không được dùng cho kết luận khoa học."
       - id: "P7C.1"
         status: "completed"
         summary: "Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result."
@@ -267,13 +267,16 @@ phases:
         summary: "Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred."
       - id: "P7C.7"
         status: "in_progress"
-        summary: "Unified final readiness remains in progress. The MLP scientific contract is repository-locked and the P7C.7B.1 zero-compute task-plan implementation is under review; repository freeze, runner, independent Linux regression, new timing/projection compatibility evidence, real-artifact zero-compute rehearsal and execution-RC refreeze remain required."
+        summary: "Unified final readiness remains in progress. The MLP scientific contract and P7C.7B.1 task plan are repository-locked; the P7C.7C.1 synthetic-only single-inner runner is under review. Independent runner review, real-data adapter, batch executor, new timing/projection compatibility evidence, real-artifact zero-compute rehearsal and execution-RC refreeze remain required."
       - id: "P7C.7A"
         status: "completed"
         summary: "Canonical MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. It binds the six approved P0 decisions and accepted P5C tie-break while assigning concrete seed realization to a separately reviewed task-plan freeze; it does not implement or authorize execution."
       - id: "P7C.7B.1"
+        status: "completed"
+        summary: "Canonical task-plan and P7_CANONICAL_COMMON_SEED_V1 implementation is frozen at Git 9dfd7249b5e937564d38f9511ed89048ea833fae after post-commit Linux certification. Its locked scientific-content digest is c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40 and bundle digest is 5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546; it defines 54,000 inner logical fits and 270 deferred outer-refit slots."
+      - id: "P7C.7C.1"
         status: "in_progress"
-        summary: "Canonical task-plan and P7_CANONICAL_COMMON_SEED_V1 implementation is under review. Zero-compute generation/validation defines exactly 54,000 executable inner logical-fit records and 270 explicitly deferred outer-refit slots from locked P7A/B2a/contract inputs, with no persistent canonical bundle or repository freeze. No runner, real-data read, model fit, candidate selection, outer materialization, submission or authorization occurred."
+        summary: "Canonical single-inner logical-fit runner implementation is under review. It validates one frozen inner task, consumes four materialized seed streams, applies leakage-safe Protocol A preprocessing and exact RMSProp/early-stopping semantics, and emits a locked SYNTHETIC_VALIDATION result. Only tiny synthetic fixture fits are enabled; real-data resolution, batch execution, outer-refit materialization and scientific authorization are not implemented."
   - id: "Phase 8"
     numeric_id: 8
     title: "Modern reassessment"
