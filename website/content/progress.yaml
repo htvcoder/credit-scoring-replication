@@ -4,8 +4,8 @@ project:
   current_phase: 7
   next_phase: 7
   updated_at: "2026-08-25"
-  current_phase7_boundary: "P7C.7B.2 canonical split authority refreeze is under review. The P7C.7B.1 bundle remains valid historical evidence classified VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN; the refrozen zero-compute v2 task plan is not yet repository-frozen. P7C.7C.1 and P7C.7C.2 remain validated pre-refreeze implementations and are structurally reusable but not rebound. P7C.7C.2A is suspended until future canonical P3C membership materialization, and P7C.7C.3 is blocked. No canonical membership, model execution, real-data training, authorization, submission, or scientific workload exists."
-  current_status_summary: "Phase 7 remains in progress; canonical execution and scientific execution remain pending/NO-GO and chưa bắt đầu. P7C.7B.2 freezes six-dataset source/checksum, registry, loader/row-order, positional-index, outer/inner shuffle, seed-derivation, split-algorithm and CPython runtime semantics, while separately locking designated Linux materialization provenance; it then refreezes a zero-compute task plan for review. It does not materialize canonical P3C indices. The MLP scientific contract remains unchanged; P7C.7C.2A is suspended and P7C.7C.3 is blocked pending future membership materialization and downstream rebind/review."
+  current_phase7_boundary: "P7C.7B.2 split authority and zero-compute task-plan v2 are repository-frozen at c4b1579c513152895cfea1b7fc67a0b871c816e9. P7C.7C.1/P7C.7C.2 now bind exclusively to that authority; P7C.7B.1 remains valid historical evidence classified VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN and is rejected by current execution paths. Canonical P3C memberships remain unmaterialized; P7C.7C.2A is suspended, and P7C.7C.3 remains blocked pending membership materialization, a separate P3C inner-validation scoring boundary, and a real-data adapter. No real-data training, canonical authorization, submission, or scientific workload exists."
+  current_status_summary: "Phase 7 remains in progress; canonical execution and scientific execution are pending/NO-GO and chưa bắt đầu. P7C.7B.2 freezes six-dataset source/checksum, registry, loader/row-order, positional-index, outer/inner shuffle, seed derivation, split algorithm and CPython runtime semantics, with separately locked Linux materialization provenance. The downstream synthetic runner and bounded serial batch executor are provenance-rebound to the frozen v2 identity only; this does not materialize canonical P3C indices, load real data, or authorize execution. The MLP scientific contract is unchanged; P7C.7C.2A is suspended and P7C.7C.3 is blocked pending future materialization, scoring-boundary and real-adapter work."
 status_enum:
   - planned
   - next
@@ -193,7 +193,7 @@ phases:
     numeric_id: 7
     title: "Core replication run"
     status: "in_progress"
-    summary: "P7C.7B.2 canonical split authority and refrozen zero-compute task-plan v2 are under review. Historical P7C.7B.1 and downstream runner/batch evidence retain pre-refreeze provenance; P7C.7C.2A is suspended and P7C.7C.3 is blocked pending canonical P3C materialization and downstream rebind. No canonical membership, model execution, or new scientific result exists."
+    summary: "P7C.7B.2 canonical split authority and zero-compute task-plan v2 are repository-frozen; downstream runner/batch provenance is rebound exclusively to that v2 identity. Historical P7C.7B.1 remains non-accepted historical evidence. P7C.7C.2A is suspended and P7C.7C.3 is blocked pending canonical P3C materialization, a separate inner-validation scoring boundary, and a real-data adapter. No canonical membership, real-data execution, or scientific result exists."
     tasks:
       - "P7A: khóa protocol/candidate manifest và kiểm tra integrity trước pilot."
       - "P7B: chạy feasibility pilot non-publishable; không dùng predictive performance để quyết định inclusion."
@@ -213,7 +213,7 @@ phases:
         summary: "P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable."
       - id: "P7C"
         status: "in_progress"
-        summary: "P7C remains in progress. The unchanged MLP scientific contract now has a separate P7C.7B.2 split authority and refrozen zero-compute task plan under review. P7C.7B.1 is historical validated pre-split-authority evidence; P7C.7C.1/P7C.7C.2 are structurally reusable but not rebound, P7C.7C.2A is suspended, and P7C.7C.3 is blocked. Scientific execution has not started."
+        summary: "P7C remains in progress. The unchanged MLP scientific contract has a repository-frozen P7C.7B.2 split authority and zero-compute task plan, and P7C.7C.1/P7C.7C.2 are rebound to its v2 provenance only. P7C.7B.1 is historical validated pre-split-authority evidence; P7C.7C.2A is suspended and P7C.7C.3 is blocked. Scientific execution has not started."
       - id: "P7C.1"
         status: "completed"
         summary: "Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result."
@@ -267,7 +267,7 @@ phases:
         summary: "Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred."
       - id: "P7C.7"
         status: "in_progress"
-        summary: "Unified readiness remains in progress. P7C.7B.2 split authority and refrozen zero-compute task-plan v2 are under review; the former P7C.7B.1 plan and P7C.7C.1/P7C.7C.2 implementations retain historical pre-refreeze provenance. Canonical P3C materialization, downstream provenance rebind, real-data adapter, production execution, timing/projection and execution-RC work remain required."
+        summary: "Unified readiness remains in progress. P7C.7B.2 split authority and zero-compute task-plan v2 are repository-frozen, and P7C.7C.1/P7C.7C.2 are provenance-rebound exclusively to that identity. Canonical P3C materialization, a separate inner-validation scoring boundary, real-data adapter, production execution, timing/projection and execution-RC work remain required."
       - id: "P7C.7A"
         status: "completed"
         summary: "Canonical MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. It binds the six approved P0 decisions and accepted P5C tie-break while assigning concrete seed realization to a separately reviewed task-plan freeze; it does not implement or authorize execution."
@@ -275,20 +275,20 @@ phases:
         status: "completed"
         summary: "Historical canonical task plan frozen at Git 9dfd7249b5e937564d38f9511ed89048ea833fae is retained as VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN. Its scientific-content digest c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40 and bundle digest 5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546 remain valid historical provenance, not corrupted evidence."
       - id: "P7C.7B.2"
-        status: "in_progress"
-        summary: "Canonical split authority P7_CANONICAL_SPLIT_AUTHORITY_V1 and the refrozen zero-compute task-plan v2 are under review. All six source/checksum, registry semantics, loader/row-order, positional-index, outer/inner shuffle, split-seed and split-algorithm inputs are digest-bound. No canonical memberships were generated and no model was executed."
+        status: "completed"
+        summary: "Repository-frozen at Git c4b1579c513152895cfea1b7fc67a0b871c816e9: canonical split authority P7_CANONICAL_SPLIT_AUTHORITY_V1 and zero-compute task-plan v2 bind all six source/checksum, registry semantics, loader/row-order, positional-index, outer/inner shuffle, split-seed and split-algorithm inputs. No canonical memberships were generated and no model was executed."
       - id: "P7C.7C.1"
         status: "completed"
-        summary: "Single-inner runner remains a validated implementation against the pre-refreeze task plan. Static review finds it structurally reusable with task-plan v2, but its historical plan provenance is intentionally not rebound in P7C.7B.2; no execution is authorized."
+        summary: "Single-inner synthetic runner is rebound exclusively to repository-frozen P7C.7B.2 v2 provenance, including split authority; pre-refreeze P7C.7B.1 plans fail closed. It retains no real-data resolver and no execution is authorized."
       - id: "P7C.7C.2"
         status: "in_progress"
-        summary: "Synthetic batch executor remains a validated implementation against the pre-refreeze task plan. Static review finds its task-record consumption structurally reusable, but its historical plan/runner provenance is not rebound and no synthetic or real fit was executed in P7C.7B.2."
+        summary: "Synthetic batch executor is rebound exclusively to repository-frozen P7C.7B.2 v2 provenance; pre-refreeze P7C.7B.1 plans fail closed. It retains bounded serial synthetic-only behavior; no synthetic or real fit was executed for this rebind."
       - id: "P7C.7C.2A"
         status: "blocked"
         summary: "Implementation is valid but suspended pending future canonical six-dataset P3C split materialization under the reviewed split authority. The suspended patch remains untouched in its original worktree."
       - id: "P7C.7C.3"
         status: "blocked"
-        summary: "Blocked pending split-authority review, canonical P3C membership materialization, and explicit downstream task-plan/runner/batch provenance rebind. Canonical execution is not ready or authorized."
+        summary: "Blocked pending canonical P3C membership materialization, the separate P3C inner-validation scoring boundary, and a real-data adapter. Canonical execution is not ready or authorized."
   - id: "Phase 8"
     numeric_id: 8
     title: "Modern reassessment"

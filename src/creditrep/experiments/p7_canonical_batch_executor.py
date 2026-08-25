@@ -22,8 +22,6 @@ from creditrep.config.loader import canonical_json, sha256_canonical
 from creditrep.experiments.p7_canonical_inner_runner import (
     CanonicalInnerRunnerError,
     EXECUTION_CLASS,
-    FROZEN_PLAN_BUNDLE_DIGEST,
-    FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST,
     RUNNER_ID,
     RUNNER_VERSION,
     SYNTHETIC_FIXTURE_ID,
@@ -36,6 +34,7 @@ from creditrep.experiments.p7_canonical_inner_runner import (
 )
 from creditrep.protocols.p7_canonical_task_plan import (
     INNER_TASKS_FILE,
+    frozen_p7c7b2_task_plan_binding,
     validate_plan,
 )
 
@@ -46,6 +45,7 @@ SINGLE_INNER_RUNNER_COMMIT = "d0dea52b96f88c720b1d54fb8230d9b3d15320b0"
 SCIENTIFIC_CONTRACT_DIGEST = (
     "dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c"
 )
+FROZEN_TASK_PLAN_BINDING = frozen_p7c7b2_task_plan_binding()
 SHARD_PLAN_KIND = "P7_CANONICAL_INNER_STATIC_SHARD_PLAN"
 BATCH_MANIFEST_KIND = "P7_SYNTHETIC_BOUNDED_BATCH_MANIFEST"
 ATTEMPT_KIND = "P7_SYNTHETIC_INNER_ATTEMPT"
@@ -165,7 +165,7 @@ def _validate_frozen_plan(plan_dir: str | Path, *, repo_root: Path | None) -> di
     except Exception as exc:
         raise CanonicalBatchError(f"frozen task plan validation failed: {exc}") from exc
     if validation != frozen_plan_validation_record():
-        _fail("task plan differs from the frozen P7C.7B.1 bundle")
+        _fail("task plan differs from the frozen P7C.7B.2 v2 bundle")
     return validation
 
 
@@ -322,8 +322,7 @@ def build_shard_plan(
         "artifact_kind": SHARD_PLAN_KIND,
         "execution_class": EXECUTION_CLASS,
         "scientific_contract_digest": SCIENTIFIC_CONTRACT_DIGEST,
-        "task_plan_scientific_content_digest": validation["scientific_content_digest"],
-        "task_plan_bundle_digest": validation["bundle_digest"],
+        "task_plan_binding": deepcopy(FROZEN_TASK_PLAN_BINDING),
         "single_inner_runner": _runner_binding(),
         "selection_rule": SELECTION_RULE,
         "total_shards": total_shards,
@@ -357,8 +356,7 @@ def validate_shard_plan(
             "artifact_kind",
             "execution_class",
             "scientific_contract_digest",
-            "task_plan_scientific_content_digest",
-            "task_plan_bundle_digest",
+            "task_plan_binding",
             "single_inner_runner",
             "selection_rule",
             "total_shards",
@@ -444,8 +442,7 @@ def build_batch_manifest(
             "selection_rule": SELECTION_RULE,
         },
         "task_plan_binding": {
-            "scientific_content_digest": FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST,
-            "bundle_digest": FROZEN_PLAN_BUNDLE_DIGEST,
+            **deepcopy(FROZEN_TASK_PLAN_BINDING),
         },
         "single_inner_runner": _runner_binding(),
         "batch_executor": {

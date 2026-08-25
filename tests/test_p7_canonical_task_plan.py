@@ -309,30 +309,23 @@ def test_all_pre_refreeze_logical_fit_ids_change_only_for_new_split_authority(so
     assert training_seed_bundles_unchanged == 54000
 
 
-def test_pre_refreeze_runner_and_batch_are_structurally_reusable_but_not_rebound():
+def test_downstream_runner_and_batch_bind_only_the_frozen_p7c7b2_authority():
     source_root = Path(__file__).resolve().parents[1] / "src/creditrep/experiments"
     runner_source = (source_root / "p7_canonical_inner_runner.py").read_text(encoding="utf-8")
     batch_source = (source_root / "p7_canonical_batch_executor.py").read_text(encoding="utf-8")
-    old_scientific_content = (
-        "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40"
-    )
-    old_bundle = "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546"
-
     # Both layers consume a complete task record through the task-plan
     # validator/builder and do not impose a closed nested split_binding schema.
     assert "build_inner_task" in runner_source
     assert "validate_inner_task_record" in runner_source
     assert 'task.record["split_binding"]' in runner_source
-    assert '["split_authority_id"]' not in runner_source
-    assert '["split_authority_digest"]' not in runner_source
     assert 'task["split_binding"]' not in batch_source
 
-    # Their frozen provenance intentionally remains historical. A subsequent
-    # milestone must rebind these constants before execution validation.
-    assert old_scientific_content in runner_source
-    assert old_bundle in runner_source
-    assert "FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST" in batch_source
-    assert "FROZEN_PLAN_BUNDLE_DIGEST" in batch_source
+    # Both execution layers derive their accepted identity from the same task-plan
+    # authority path and retain no embedded P7C.7B.1 digest fallback.
+    assert "frozen_p7c7b2_task_plan_binding" in runner_source
+    assert "frozen_p7c7b2_task_plan_binding" in batch_source
+    assert "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40" not in runner_source
+    assert "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546" not in runner_source
 
 
 def test_full_validator_rejects_manifest_digest_and_missing_or_reordered_records(full_plans):

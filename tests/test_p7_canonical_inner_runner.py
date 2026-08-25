@@ -13,6 +13,8 @@ from creditrep.models.neural.nested_cv import create_early_stopping_split
 from creditrep.models.neural.runtime import require_torch
 from creditrep.protocols.p7_canonical_task_plan import (
     build_inner_task,
+    frozen_p7c7b2_plan_validation_record,
+    frozen_p7c7b2_task_plan_binding,
     load_plan_sources,
     outer_partitions,
 )
@@ -79,6 +81,32 @@ def test_task_validation_consumes_exact_frozen_identity_and_four_seeds(
     }
 
 
+def test_p7c7b2_v2_provenance_is_the_only_accepted_plan_binding(frozen_task_record):
+    binding = frozen_p7c7b2_task_plan_binding()
+    assert binding == runner.FROZEN_TASK_PLAN_BINDING
+    assert binding["frozen_task_plan_commit"] == "c4b1579c513152895cfea1b7fc67a0b871c816e9"
+    assert binding["task_plan_schema_version"] == 2
+    assert binding["split_authority_id"] == "P7_CANONICAL_SPLIT_AUTHORITY_V1"
+    assert runner.validate_frozen_inner_task(
+        frozen_task_record,
+        plan_validation=frozen_p7c7b2_plan_validation_record(),
+    ).record == frozen_task_record
+
+
+def test_pre_refreeze_plan_provenance_is_rejected(frozen_task_record):
+    pre_refreeze = runner.frozen_plan_validation_record()
+    pre_refreeze["scientific_content_digest"] = (
+        "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40"
+    )
+    pre_refreeze["bundle_digest"] = (
+        "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546"
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match="P7C.7B.2 v2"):
+        runner.validate_frozen_inner_task(
+            frozen_task_record, plan_validation=pre_refreeze
+        )
+
+
 @pytest.mark.parametrize(
     "mutation",
     [
@@ -106,7 +134,7 @@ def test_task_validation_fails_closed(frozen_task_record, mutation):
 def test_plan_provenance_is_exact_not_advisory(frozen_task_record):
     changed = runner.frozen_plan_validation_record()
     changed["inner_logical_fits"] -= 1
-    with pytest.raises(runner.InvalidInnerInputError, match="frozen P7C.7B.1"):
+    with pytest.raises(runner.InvalidInnerInputError, match="frozen P7C.7B.2 v2"):
         runner.validate_frozen_inner_task(frozen_task_record, plan_validation=changed)
 
 
@@ -188,6 +216,16 @@ def test_preprocessing_fits_only_gradient_subset(validated_task):
 def test_synthetic_result_proves_early_stopping_best_epoch_and_restoration(
     synthetic_result,
 ):
+    binding = synthetic_result["task_bindings"]
+    assert binding["frozen_task_plan_commit"] == runner.FROZEN_TASK_PLAN_COMMIT
+    assert binding["frozen_task_plan_schema_version"] == 2
+    assert binding["frozen_task_plan_policy_digest"] == runner.FROZEN_TASK_PLAN_BINDING[
+        "task_plan_policy_digest"
+    ]
+    assert binding["frozen_split_authority_id"] == "P7_CANONICAL_SPLIT_AUTHORITY_V1"
+    assert binding["frozen_split_authority_digest"] == runner.FROZEN_TASK_PLAN_BINDING[
+        "split_authority_digest"
+    ]
     early = synthetic_result["early_stopping"]
     history = synthetic_result["validation_history"]["records"]
     losses = [record["validation_loss"] for record in history]

@@ -67,6 +67,19 @@ DEFERRED_OUTER_FIELDS = (
     "final_outer_logical_fit_id",
 )
 DEFERRED_STATUS = "DEFERRED_PENDING_INNER_SELECTION"
+FROZEN_P7C7B2_TASK_PLAN_BINDING = {
+    "frozen_task_plan_commit": "c4b1579c513152895cfea1b7fc67a0b871c816e9",
+    "task_plan_schema_version": 2,
+    "split_authority_id": "P7_CANONICAL_SPLIT_AUTHORITY_V1",
+    "split_authority_digest": "2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a",
+    "task_plan_policy_digest": "6f209b9dfa6271f0b364221c86b2e39c960ba261e135d93d1bf1033ff9d43464",
+    "task_plan_scientific_policy_digest": "7efd4eea4cd1094ee5b480658f572177598c959026ce61c1c6fea0b2504c48e6",
+    "scientific_content_digest": "9cd45ae8873d643835186ddca05e8ca978e2de174a44bb82098c579f6a53bbf8",
+    "bundle_digest": "8abff2c2947569372190e5dc673e70c8e6e5619ca7be095d0bb41b61d51a5599",
+    "inner_logical_fits": 54000,
+    "outer_refit_slots": 270,
+    "executable_outer_refits": 0,
+}
 FORBIDDEN_SCIENTIFIC_IDENTITY_FIELDS = frozenset(
     {
         "vm",
@@ -137,6 +150,23 @@ def task_plan_scientific_policy_digest(policy: Mapping[str, Any]) -> str:
     payload.pop("generator", None)
     payload.pop("policy_status", None)
     return sha256_canonical(payload)
+
+
+def frozen_p7c7b2_task_plan_binding() -> dict[str, Any]:
+    """Return the sole downstream authority binding for frozen P7C.7B.2."""
+    return deepcopy(FROZEN_P7C7B2_TASK_PLAN_BINDING)
+
+
+def frozen_p7c7b2_plan_validation_record() -> dict[str, Any]:
+    binding = frozen_p7c7b2_task_plan_binding()
+    return {
+        "valid": True,
+        "inner_logical_fits": binding["inner_logical_fits"],
+        "outer_refit_slots": binding["outer_refit_slots"],
+        "executable_outer_refits": binding["executable_outer_refits"],
+        "scientific_content_digest": binding["scientific_content_digest"],
+        "bundle_digest": binding["bundle_digest"],
+    }
 
 
 def validate_task_plan_policy(policy: Any) -> dict[str, Any]:

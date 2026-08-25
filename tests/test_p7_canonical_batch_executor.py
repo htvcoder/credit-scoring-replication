@@ -12,6 +12,7 @@ from creditrep.experiments import p7_canonical_batch_executor as batch
 from creditrep.experiments.p7_canonical_inner_runner import load_inner_result
 from creditrep.protocols.p7_canonical_task_plan import (
     INNER_TASKS_FILE,
+    frozen_p7c7b2_task_plan_binding,
     generate_plan,
 )
 
@@ -116,6 +117,17 @@ def test_n1_through_n10_coverage_is_complete_disjoint_and_zero_compute(
                 ordinal % item["total_shards"] == shard["shard_index"]
                 for ordinal in shard["outer_partition_ordinals"]
             )
+    n1, n2, *_, n10 = audit["audits"]
+    assert [(item["outer_partition_count"], item["logical_fit_count"]) for item in n1["shards"]] == [
+        (90, 54000)
+    ]
+    assert [(item["outer_partition_count"], item["logical_fit_count"]) for item in n2["shards"]] == [
+        (45, 27000),
+        (45, 27000),
+    ]
+    assert [(item["outer_partition_count"], item["logical_fit_count"]) for item in n10["shards"]] == [
+        (9, 5400)
+    ] * 10
 
 
 @pytest.mark.parametrize(("total_shards", "shard_index"), [(1, 0), (2, 1), (10, 0)])
@@ -149,6 +161,7 @@ def test_shard_plan_schema_bindings_and_no_operational_contamination(shard_plan)
         "outer_refit_slots": 270,
         "executable_outer_refits": 0,
     }
+    assert shard_plan["task_plan_binding"] == frozen_p7c7b2_task_plan_binding()
     serialized = canonical_json(shard_plan)
     assert all(
         forbidden not in serialized
@@ -181,6 +194,27 @@ def test_shard_plan_tampering_and_create_only_output_fail_closed(
     changed["shard_plan_digest"] = batch._record_digest(changed, "shard_plan_digest")
     with pytest.raises(batch.CanonicalBatchError):
         batch.validate_shard_plan(changed, frozen_plan_dir)
+
+
+def test_old_and_tampered_task_plans_fail_closed(tmp_path, frozen_plan_dir, monkeypatch):
+    old_validation = batch.frozen_plan_validation_record()
+    old_validation["scientific_content_digest"] = (
+        "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40"
+    )
+    old_validation["bundle_digest"] = (
+        "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546"
+    )
+    monkeypatch.setattr(batch, "validate_plan", lambda *args, **kwargs: old_validation)
+    with pytest.raises(batch.CanonicalBatchError, match="P7C.7B.2 v2"):
+        batch._validate_frozen_plan(frozen_plan_dir, repo_root=None)
+
+    monkeypatch.undo()
+    tampered = tmp_path / "tampered-plan"
+    shutil.copytree(frozen_plan_dir, tampered)
+    inner_tasks = tampered / INNER_TASKS_FILE
+    inner_tasks.write_bytes(inner_tasks.read_bytes().replace(b'"mlp_1"', b'"mlp_X"', 1))
+    with pytest.raises(batch.CanonicalBatchError, match="frozen task plan validation failed"):
+        batch.build_shard_plan(tampered, total_shards=1, shard_index=0)
 
 
 def test_output_path_rejects_existing_symlink_component(tmp_path, shard_plan):

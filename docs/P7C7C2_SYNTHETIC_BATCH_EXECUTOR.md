@@ -1,7 +1,9 @@
 # P7C.7C.2 synthetic batch executor and static shard consumption
 
-Status: implementation under review. This layer is synthetic validation only;
-it is not a production batch runner and does not authorize scientific work.
+Status: the synthetic batch executor exists. The current downstream
+authority-rebind patch is under review and is not repository-frozen. This layer
+is synthetic validation only; it is not a production batch runner and does not
+authorize scientific work.
 
 ## Architecture
 
@@ -15,7 +17,8 @@ FROZEN TASK PLAN
   -> BATCH RECEIPT + CHECKSUMS
 ```
 
-The batch executor scans the validated P7C.7B.1 task plan in its frozen order.
+The batch executor scans the validated repository-frozen P7C.7B.2 v2 task plan
+at `c4b1579c513152895cfea1b7fc67a0b871c816e9` in its frozen order.
 It never rebuilds task identity, changes seeds, resolves data, selects a model,
 or changes the P7C.7C.1 training path. Every fit calls
 `execute_synthetic_inner_logical_fit` with the exact approved
@@ -77,8 +80,9 @@ These values are validation outputs, not hard-coded execution assumptions.
 
 ## Shard plan
 
-The closed shard-plan schema binds the contract and both frozen task-plan
-digests; frozen runner ID, version and commit; modulo rule; N and i; ordered
+The closed shard-plan schema binds the contract and the complete frozen P7C.7B.2
+task-plan/split-authority identity (commit, schema v2, policy/content/bundle
+digests, authority ID/digest); frozen runner ID, version and commit; modulo rule; N and i; ordered
 selected partition ordinals; actual partition/task counts; ordered logical-ID
 digest; selected full-task-record digest; and task-count invariants. Its lock
 is SHA-256 over canonical JSON excluding `shard_plan_digest`.

@@ -36,6 +36,8 @@ from creditrep.protocols.p7_canonical_task_plan import (
     INNER_STREAMS,
     INNER_TASKS_FILE,
     build_inner_task,
+    frozen_p7c7b2_plan_validation_record,
+    frozen_p7c7b2_task_plan_binding,
     load_plan_sources,
     outer_partitions,
     validate_inner_task_record,
@@ -48,13 +50,12 @@ RUNNER_VERSION = 1
 TRAINING_POLICY_ID = "P7_CANONICAL_INNER_RMSPROP_V1"
 EXECUTION_CLASS = "SYNTHETIC_VALIDATION"
 RESULT_KIND = "P7_CANONICAL_INNER_RUNNER_SYNTHETIC_VALIDATION_RESULT"
-FROZEN_TASK_PLAN_COMMIT = "9dfd7249b5e937564d38f9511ed89048ea833fae"
-FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST = (
-    "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40"
-)
-FROZEN_PLAN_BUNDLE_DIGEST = (
-    "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546"
-)
+FROZEN_TASK_PLAN_BINDING = frozen_p7c7b2_task_plan_binding()
+FROZEN_TASK_PLAN_COMMIT = FROZEN_TASK_PLAN_BINDING["frozen_task_plan_commit"]
+FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST = FROZEN_TASK_PLAN_BINDING[
+    "scientific_content_digest"
+]
+FROZEN_PLAN_BUNDLE_DIGEST = FROZEN_TASK_PLAN_BINDING["bundle_digest"]
 TERMINAL_OUTCOMES = frozenset(
     {"SUCCESS", "DETERMINISTIC_SCIENTIFIC_FAILURE", "INVALID_INPUT", "RUNTIME_FAILURE"}
 )
@@ -139,28 +140,14 @@ def _exact_keys(value: Any, expected: set[str], field: str) -> dict[str, Any]:
 
 
 def _validated_plan_provenance(plan_validation: Mapping[str, Any]) -> dict[str, Any]:
-    expected = {
-        "valid": True,
-        "inner_logical_fits": 54000,
-        "outer_refit_slots": 270,
-        "executable_outer_refits": 0,
-        "scientific_content_digest": FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST,
-        "bundle_digest": FROZEN_PLAN_BUNDLE_DIGEST,
-    }
+    expected = frozen_p7c7b2_plan_validation_record()
     if dict(plan_validation) != expected:
-        _fail("task plan does not match the frozen P7C.7B.1 content/bundle binding")
+        _fail("task plan does not match the frozen P7C.7B.2 v2 content/bundle binding")
     return expected
 
 
 def frozen_plan_validation_record() -> dict[str, Any]:
-    return {
-        "valid": True,
-        "inner_logical_fits": 54000,
-        "outer_refit_slots": 270,
-        "executable_outer_refits": 0,
-        "scientific_content_digest": FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST,
-        "bundle_digest": FROZEN_PLAN_BUNDLE_DIGEST,
-    }
+    return frozen_p7c7b2_plan_validation_record()
 
 
 def validate_frozen_inner_task(
@@ -657,8 +644,18 @@ def execute_synthetic_inner_logical_fit(
                 "task_plan_scientific_policy_digest"
             ],
             "frozen_task_plan_commit": FROZEN_TASK_PLAN_COMMIT,
+            "frozen_task_plan_schema_version": FROZEN_TASK_PLAN_BINDING[
+                "task_plan_schema_version"
+            ],
+            "frozen_task_plan_policy_digest": FROZEN_TASK_PLAN_BINDING[
+                "task_plan_policy_digest"
+            ],
             "frozen_task_plan_scientific_content_digest": task.plan_scientific_content_digest,
             "frozen_task_plan_bundle_digest": task.plan_bundle_digest,
+            "frozen_split_authority_id": FROZEN_TASK_PLAN_BINDING["split_authority_id"],
+            "frozen_split_authority_digest": FROZEN_TASK_PLAN_BINDING[
+                "split_authority_digest"
+            ],
         },
         "scientific_identity": {
             "dataset_id": task.record["dataset_id"],
@@ -776,8 +773,12 @@ def validate_inner_result(
             "scientific_contract_digest",
             "task_plan_scientific_policy_digest",
             "frozen_task_plan_commit",
+            "frozen_task_plan_schema_version",
+            "frozen_task_plan_policy_digest",
             "frozen_task_plan_scientific_content_digest",
             "frozen_task_plan_bundle_digest",
+            "frozen_split_authority_id",
+            "frozen_split_authority_digest",
         },
         "result.task_bindings",
     )
@@ -785,9 +786,17 @@ def validate_inner_result(
         bindings["scientific_contract_digest"]
         != "dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c"
         or bindings["frozen_task_plan_commit"] != FROZEN_TASK_PLAN_COMMIT
+        or bindings["frozen_task_plan_schema_version"]
+        != FROZEN_TASK_PLAN_BINDING["task_plan_schema_version"]
+        or bindings["frozen_task_plan_policy_digest"]
+        != FROZEN_TASK_PLAN_BINDING["task_plan_policy_digest"]
         or bindings["frozen_task_plan_scientific_content_digest"]
         != FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST
         or bindings["frozen_task_plan_bundle_digest"] != FROZEN_PLAN_BUNDLE_DIGEST
+        or bindings["frozen_split_authority_id"]
+        != FROZEN_TASK_PLAN_BINDING["split_authority_id"]
+        or bindings["frozen_split_authority_digest"]
+        != FROZEN_TASK_PLAN_BINDING["split_authority_digest"]
     ):
         _fail("result frozen task/contract binding drifted")
     identity = root["scientific_identity"]

@@ -1,7 +1,8 @@
 # P7C.7C.1 canonical single-inner runner
 
-Status: implementation under review. This component is a synthetic-validation
-boundary, not a production or scientific execution boundary.
+Status: the single-inner runner exists. The current downstream authority-rebind
+patch is under review and is not repository-frozen. This component remains a
+synthetic-validation boundary, not a production or scientific execution boundary.
 
 ## Architecture and safety boundary
 
@@ -14,7 +15,8 @@ FROZEN TASK PLAN
 ```
 
 `creditrep.experiments.p7_canonical_inner_runner` validates a single
-`INNER_LOGICAL_FIT` against the frozen P7C.7B.1 sources. It consumes the four
+`INNER_LOGICAL_FIT` against the repository-frozen P7C.7B.2 v2 sources at
+`c4b1579c513152895cfea1b7fc67a0b871c816e9`. It consumes the four
 already materialized seeds and never derives a scientific seed. Its execution
 API accepts only a typed `SyntheticPartition` with the approved built-in tiny
 fixture identity. The module has no dataset resolver, dataset path option,
@@ -94,7 +96,8 @@ execution context has no outer-validation or outer-test member.
 
 ## Result integrity
 
-The result uses a closed schema. It binds the frozen task and plan, exact
+The result uses a closed schema. It binds the frozen task and plan (commit,
+schema v2, policy/content/bundle digests, and split-authority ID/digest), exact
 candidate, split, four seeds, training policy, runtime provenance, synthetic
 fixture, preprocessing state, every validation-loss record, best/restored
 loss, optimizer construction, architecture, and restored model-state digest.

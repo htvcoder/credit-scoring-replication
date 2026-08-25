@@ -2,7 +2,7 @@
 
 ## Status and safety boundary
 
-`P7_CANONICAL_SPLIT_AUTHORITY_V1` and canonical task-plan v2 are under review. This milestone freezes membership authority and regenerates a zero-compute plan only. It generated no canonical P3C membership, loaded no dataset rows, constructed no model, ran no optimizer or fit, created no executable outer refit, and granted no execution authority.
+`P7_CANONICAL_SPLIT_AUTHORITY_V1` and canonical task-plan v2 are repository-frozen at `c4b1579c513152895cfea1b7fc67a0b871c816e9`. This milestone freezes membership authority and regenerates a zero-compute plan only. It generated no canonical P3C membership, loaded no dataset rows, constructed no model, ran no optimizer or fit, created no executable outer refit, and granted no execution authority.
 
 The provenance chain is:
 
@@ -92,6 +92,6 @@ Task-plan policy v2 has full policy digest `6f209b9dfa6271f0b364221c86b2e39c960b
 
 The commit `9dfd7249b5e937564d38f9511ed89048ea833fae` plan (`c9cce396...`, bundle `5e2d5c91...`) remains `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`. It is valid historical evidence, not invalid or corrupted.
 
-P7C.7C.1 and P7C.7C.2 remain validated implementations against that pre-refreeze plan. Static review shows their task-record handling is structurally reusable because the runner rebuilds/validates the complete task record and the batch layer treats split binding opaquely. Their frozen historical content/bundle constants are intentionally not rebound here; a later milestone must perform that provenance update and acceptance review. P7C.7C.2A is valid but suspended pending future canonical materialization. P7C.7C.3 is blocked.
+P7C.7C.1 and P7C.7C.2 are now rebound to this frozen v2 task-plan/split authority through one task-plan binding path; they reject the P7C.7B.1 historical bundle. The rebind changes neither synthetic training nor batch semantics, and grants no execution authority. P7C.7C.2A is valid but suspended pending future canonical materialization. P7C.7C.3 remains blocked pending materialization, a separate P3C inner-validation scoring boundary, and a real-data adapter.
 
 No persistent generated plan is checked into this patch. Regeneration is deterministic through the existing task-plan CLI and remains zero-compute.
