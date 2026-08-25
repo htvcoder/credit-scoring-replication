@@ -1,6 +1,6 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority và zero-compute task-plan v2 đã repository-freeze tại `c4b1579c513152895cfea1b7fc67a0b871c816e9`; P7C.7C.1/P7C.7C.2 chỉ chấp nhận provenance v2 này. P7C.7B.1 được giữ làm `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN` mang tính historical và bị từ chối bởi execution path hiện tại. Canonical P3C membership chưa materialize; real-data adapter và separate P3C inner-validation scoring boundary vẫn pending, P7C.7C.2A suspended và P7C.7C.3 blocked. Không có real-data model execution, scientific result, authorization hoặc submission trong milestone này.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority và zero-compute task-plan v2 đã repository-freeze tại `c4b1579c513152895cfea1b7fc67a0b871c816e9`; downstream rebind của P7C.7C.1/P7C.7C.2 đã repository-freeze tại `c7c3e9007b82e3c6f50258e1e9afeee3b2360fde` và chỉ chấp nhận provenance v2 này. P7C.7B.1 là historical `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN` và bị từ chối bởi current paths. P7C.7C.2A-R membership-evidence binding adaptation đang under review: implementation chỉ tạo provenance/integrity digest cho future evidence, không tạo scientific split authority thứ hai. Canonical P3C membership vẫn chưa materialize và membership evidence chưa tồn tại; real-data adapter và separate P3C inner-validation scoring boundary vẫn pending, P7C.7C.3 blocked. Không có real-data model execution, scientific result, authorization hoặc submission trong milestone này.
 
 ## P7C.7B.2 split authority
 
@@ -36,8 +36,8 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là Linux validation của downstream provenance rebind, rồi canonical P3C membership mới có thể được materialize trong milestone riêng.
-- P7C.7C.1/P7C.7C.2 rebind không cấp real-data hoặc canonical execution authority. Separate P3C inner-validation scoring boundary và real-data adapter vẫn là prerequisites riêng.
+- Bước kế tiếp là Linux/post-commit certification riêng cho P7C.7C.2A-R. Chỉ sau khi adaptation được review/freeze mới có thể materialize canonical P3C membership trong designated Linux environment bằng milestone riêng.
+- P7C.7C.2A-R tests chỉ dùng synthetic authority-compatible evidence để kiểm tra topology 450 binding và resolution 54,000 logical fits; không parse real dataset và không tạo publishable/scientific result. Separate P3C inner-validation scoring boundary và real-data adapter vẫn là prerequisites riêng.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 

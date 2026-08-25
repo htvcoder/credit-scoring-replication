@@ -12,9 +12,9 @@ P7C.1 lập inventory, readiness matrix và decision register cho P7C; không ch
 | CART | replication baseline | CART-A depth 3/5/7/9 × leaf .005/.01/.02 | Locked | 12 | CPU | P7B decision + final manifest | P7C.7 |
 | Random Forest | replication baseline | Full P7A/Table-2 reference grid | Locked | 30 | CPU | P7C.2.2 validated; DR-P7C-01 approved | P7C.7 |
 | XGBoost | replication baseline | Full P7A/Table-2 reference grid | Locked | 108 | CPU/GPU | P7C.2.2 validated; DR-P7C-02 approved | P7C.7 |
-| MLP-1 | replication baseline | Balanced reduced deterministic subset | Scientific contract and P7C.7B.2 task plan repository-frozen; downstream rebind patch pending repository freeze | 24 | CPU operational intent | DR-P7C-03 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C-R review | P7C.7 |
-| MLP-3 | replication baseline | Balanced reduced deterministic subset | Scientific contract and P7C.7B.2 task plan repository-frozen; downstream rebind patch pending repository freeze | 48 | CPU operational intent | DR-P7C-03 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C-R review | P7C.7 |
-| MLP-5 | replication baseline | Balanced reduced deterministic subset | Scientific contract and P7C.7B.2 task plan repository-frozen; downstream rebind patch pending repository freeze | 48 | CPU operational intent | DR-P7C-04 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C-R review | P7C.7 |
+| MLP-1 | replication baseline | Balanced reduced deterministic subset | Scientific contract, P7C.7B.2 task plan and downstream rebind repository-frozen; P7C.7C.2A-R under review | 24 | CPU operational intent | DR-P7C-03 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C.2A-R review | P7C.7 |
+| MLP-3 | replication baseline | Balanced reduced deterministic subset | Scientific contract, P7C.7B.2 task plan and downstream rebind repository-frozen; P7C.7C.2A-R under review | 48 | CPU operational intent | DR-P7C-03 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C.2A-R review | P7C.7 |
+| MLP-5 | replication baseline | Balanced reduced deterministic subset | Scientific contract, P7C.7B.2 task plan and downstream rebind repository-frozen; P7C.7C.2A-R under review | 48 | CPU operational intent | DR-P7C-04 + P7C.7A lock + P7C.7B.2 freeze + P7C.7C.2A-R review | P7C.7 |
 | CatBoost | main-results extension | Chưa có grid | Decision pending | TBD | CPU/GPU | Protocol A/B, grid, budget | P7C.4 |
 | TabNet | main-results extension | Chưa có grid | Feasibility required | TBD | GPU khuyến nghị | GPU + protocol + grid | P7C.5 |
 | FT-Transformer | optional extension | Chưa có grid | Feasibility required | TBD | GPU khuyến nghị | Scope approval + GPU + grid | P7C.6 |
@@ -39,6 +39,8 @@ P7C.1 lập inventory, readiness matrix và decision register cho P7C; không ch
 | P7C.7A | Canonical MLP scientific-decision formalization | **Completed:** scientific contract repository-locked at Git `99f907f...`, digest `dceb064...` | Không |
 | P7C.7B.1 | Historical pre-split-authority task plan | **Completed historical evidence:** retained as `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`; not accepted by current execution paths | Không |
 | P7C.7B.2 | Canonical split authority and task-plan v2 refreeze | **Completed:** repository-frozen at `c4b1579c513152895cfea1b7fc67a0b871c816e9`; no canonical memberships or model execution | Không |
+| P7C.7C.2A-R | Materialized membership-evidence binding adaptation | **In progress / under review:** synthetic authority-compatible validation only; canonical membership evidence does not exist | Không |
+| P7C.7C.3 | Real-data adapter | **Blocked:** requires frozen binding, actual canonical membership materialization, separate inner-validation scoring boundary, and reviewed adapter | Không |
 
 P7C.2 được triển khai theo ba sub-checkpoint: P7C.2.1 hoàn tất immutable 60-fit plan và execution harness; P7C.2.2 đã completed và artifact validation pass với 60/60 fits; P7C.2.3 đã hoàn tất analysis/decision record. Theo approval `user_task_instruction`, DR-P7C-01/02 khóa full P7A/Table-2 grids cho RF/XGBoost trong `configs/protocols/p7c/p7c_rf_xgboost_final_manifest.yaml`. Việc hoàn tất P7C.2 không làm full scientific execution ready.
 
@@ -46,9 +48,9 @@ P7C.3 đã closeout theo Branch B: `vm-run-003` là canonical accepted evidence;
 
 P7C.4 overall vẫn in progress. P7C.4B.2a đã khóa proposed scientific scope tại `configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml`: DR-P7C-03 chọn balanced subset 24/48/48 và DR-P7C-04 giữ MLP-5. Đây là reduced deterministic subset, không equivalent exhaustive Table-2 search. P7C.4B.2b executable bounded-preflight harness đã sẵn sàng và được fixture-validate, nhưng target compute feasibility, canonical mode, runtime/cost và canonical execution vẫn pending/NO-GO; phải thu thập target single-VM preflight trước mọi quyết định execution/GPU/multi-VM.
 
-P7C.7A scientific contract đã repository-lock tại Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.1 được giữ nguyên như historical `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`; P7C.7B.2 task-plan v2 đã repository-freeze tại `c4b1579c513152895cfea1b7fc67a0b871c816e9`. P7C.7C.1 và P7C.7C.2 đều tồn tại và patch hiện tại rebind chúng riêng với provenance v2, nhưng chính patch downstream rebind này chưa repository-freeze. Canonical P3C memberships chưa materialize, outer refits chưa executable và không có execution authorization mới.
+P7C.7A scientific contract đã repository-lock tại Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.1 được giữ nguyên như historical `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`; P7C.7B.2 task-plan v2 đã repository-freeze tại `c4b1579c513152895cfea1b7fc67a0b871c816e9`. Downstream rebind P7C.7C.1/P7C.7C.2 đã repository-freeze tại `c7c3e9007b82e3c6f50258e1e9afeee3b2360fde`. P7C.7C.2A-R membership-evidence binding adaptation đang under review; canonical P3C memberships chưa materialize, membership evidence chưa tồn tại, outer refits chưa executable và không có execution authorization mới.
 
-P7C.7 chỉ có thể tuyên bố full protocol ready sau khi downstream rebind patch được Linux-validate và repository-freeze, canonical P3C memberships được materialize riêng, separate P3C inner-validation scoring boundary và real-data adapter được hoàn thành, rồi timing/projection compatibility work và execution-RC refreeze đều pass. Việc khóa contract hoặc định nghĩa task identities không làm full scientific execution ready.
+P7C.7 chỉ có thể tuyên bố full protocol ready sau khi P7C.7C.2A-R được Linux/post-commit certify và repository-freeze, canonical P3C memberships được materialize riêng trong designated environment, separate P3C inner-validation scoring boundary và real-data adapter được hoàn thành, rồi timing/projection compatibility work và execution-RC refreeze đều pass. Việc khóa contract hoặc định nghĩa task identities không làm full scientific execution ready.
 
 ## Current P7C.7 authority note
 
@@ -65,7 +67,7 @@ This historical P7C.1 planning snapshot is superseded for P7C.7 by repository-fr
 | DR-P7C-05 | CatBoost grid and Protocol A/B | Open | Extension scope, native-preprocessing decision | .4 | Có cho extension | Manifest/record |
 | DR-P7C-06 | TabNet grid/GPU feasibility | Open | GPU feasibility pilot and budget | .5 | Có cho extension | Manifest/record |
 | DR-P7C-07 | FT-Transformer scope | User approval required | Extension-only vs main scope, GPU budget | .6 | Không cho core | Decision record |
-| DR-P7C-08 | Unified seed policy | V1 realization repository-frozen through P7C.7B.2 | COMMON_SEED_BASIS plus `P7_CANONICAL_COMMON_SEED_V1`; candidate excluded, four explicit inner streams, task-plan digest binding; runner consumes only | .7B.2 | Có cho task plan | Frozen v2 task-plan policy; downstream rebind patch pending repository freeze |
+| DR-P7C-08 | Unified seed policy | V1 realization repository-frozen through P7C.7B.2 | COMMON_SEED_BASIS plus `P7_CANONICAL_COMMON_SEED_V1`; candidate excluded, four explicit inner streams, task-plan digest binding; runner consumes only | .7B.2 | Có cho task plan | Frozen v2 task-plan policy and downstream rebind; P7C.7C.2A-R under review |
 | DR-P7C-09 | Concurrency, retry/failure, retention | Open | Operational resource and provenance policy | .7 | Có | Unified manifest |
 | DR-P7C-10 | Change to locked manifest | Open | New decision record, compatibility/provenance impact | .7 | Có | Superseding manifest |
 
