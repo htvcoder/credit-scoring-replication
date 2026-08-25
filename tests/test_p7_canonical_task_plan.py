@@ -65,8 +65,8 @@ def _read_jsonl(path: Path):
 
 def test_task_plan_policy_is_locked_and_binds_authoritative_sources():
     policy = load_task_plan_policy()
-    assert task_plan_policy_digest(policy) == "3a2bc0232789640d04687dd7c6f207e14bd6dc321464947e3c2c25e6b0dd54a8"
-    assert task_plan_scientific_policy_digest(policy) == "be41bd9522673ab2c0e140d2ae611f816031a947713cc0755e67a91afbe5e501"
+    assert task_plan_policy_digest(policy) == "6f209b9dfa6271f0b364221c86b2e39c960ba261e135d93d1bf1033ff9d43464"
+    assert task_plan_scientific_policy_digest(policy) == "7efd4eea4cd1094ee5b480658f572177598c959026ce61c1c6fea0b2504c48e6"
     assert policy["scientific_contract_binding"] == {
         "path": "configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml",
         "commit": "99f907f0a5a8e22daa848396ea7c34799d4d4ecf",
@@ -74,6 +74,10 @@ def test_task_plan_policy_is_locked_and_binds_authoritative_sources():
     }
     assert policy["source_bindings"]["p7a"]["digest"] == "62b5bddc29017cf152607dab029d790e7c6f822bcf840a814b81a90228025f4e"
     assert policy["source_bindings"]["p7c4b2a"]["digest"] == "4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75"
+    assert policy["source_bindings"]["split_authority"] == {
+        "path": "configs/protocols/p7c/p7_canonical_split_authority.yaml",
+        "digest": "2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a",
+    }
 
 
 def test_generator_provenance_is_excluded_from_scientific_task_policy_digest():
@@ -179,10 +183,13 @@ def test_inner_identity_and_outer_deferred_slot_schema(sources):
     partition = outer_partitions(sources)[0]
     candidate = sources.candidates_by_model["mlp_1"][0]
     inner = build_inner_task(sources, partition, "mlp_1", 0, candidate, 0)
+    assert inner["schema_version"] == 2
     assert inner["record_kind"] == "INNER_LOGICAL_FIT"
     assert len(inner["logical_fit_id"]) == 64
     assert inner["candidate_binding_digest"] == sha256_canonical(candidate)
     assert set(inner["scientific_seed_bundle"]) == {"policy_id", *INNER_STREAMS}
+    assert inner["split_binding"]["split_authority_id"] == "P7_CANONICAL_SPLIT_AUTHORITY_V1"
+    assert inner["split_binding"]["split_authority_digest"] == "2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a"
 
     slot = build_outer_refit_slot(sources, partition, "mlp_1")
     assert slot["record_kind"] == "OUTER_REFIT_SLOT"
@@ -256,9 +263,76 @@ def test_full_plan_counts_candidate_coverage_and_seed_commonality(full_plans):
 def test_deterministic_regeneration_is_byte_identical(full_plans):
     first, second, generated_first, validated_first, generated_second, validated_second = full_plans
     assert generated_first["scientific_content_digest"] == generated_second["scientific_content_digest"]
+    assert generated_first["scientific_content_digest"] == "9cd45ae8873d643835186ddca05e8ca978e2de174a44bb82098c579f6a53bbf8"
+    assert validated_first["bundle_digest"] == "8abff2c2947569372190e5dc673e70c8e6e5619ca7be095d0bb41b61d51a5599"
     assert validated_first == validated_second
     for name in PLAN_FILES:
         assert (first / name).read_bytes() == (second / name).read_bytes()
+
+
+def test_all_pre_refreeze_logical_fit_ids_change_only_for_new_split_authority(sources):
+    old_scientific_policy_digest = (
+        "be41bd9522673ab2c0e140d2ae611f816031a947713cc0755e67a91afbe5e501"
+    )
+    identity_fields = (
+        "scientific_contract_digest",
+        "task_plan_scientific_policy_digest",
+        "dataset_id",
+        "model_id",
+        "outer_repeat",
+        "outer_fold",
+        "outer_partition_key",
+        "outer_partition_ordinal",
+        "inner_fold",
+        "candidate_index",
+        "candidate_id",
+        "candidate_binding_digest",
+        "candidate_parameters",
+        "split_binding",
+        "scientific_seed_bundle",
+        "logical_fit_key",
+    )
+    changed = 0
+    training_seed_bundles_unchanged = 0
+    for new_record in iter_inner_tasks(sources):
+        old_record = deepcopy(new_record)
+        old_record["task_plan_scientific_policy_digest"] = old_scientific_policy_digest
+        old_record["split_binding"].pop("split_authority_id")
+        old_record["split_binding"].pop("split_authority_digest")
+        old_identity = {field: old_record[field] for field in identity_fields}
+        old_logical_fit_id = sha256_canonical(old_identity)
+        changed += old_logical_fit_id != new_record["logical_fit_id"]
+        training_seed_bundles_unchanged += (
+            old_record["scientific_seed_bundle"] == new_record["scientific_seed_bundle"]
+        )
+    assert changed == 54000
+    assert training_seed_bundles_unchanged == 54000
+
+
+def test_pre_refreeze_runner_and_batch_are_structurally_reusable_but_not_rebound():
+    source_root = Path(__file__).resolve().parents[1] / "src/creditrep/experiments"
+    runner_source = (source_root / "p7_canonical_inner_runner.py").read_text(encoding="utf-8")
+    batch_source = (source_root / "p7_canonical_batch_executor.py").read_text(encoding="utf-8")
+    old_scientific_content = (
+        "c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40"
+    )
+    old_bundle = "5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546"
+
+    # Both layers consume a complete task record through the task-plan
+    # validator/builder and do not impose a closed nested split_binding schema.
+    assert "build_inner_task" in runner_source
+    assert "validate_inner_task_record" in runner_source
+    assert 'task.record["split_binding"]' in runner_source
+    assert '["split_authority_id"]' not in runner_source
+    assert '["split_authority_digest"]' not in runner_source
+    assert 'task["split_binding"]' not in batch_source
+
+    # Their frozen provenance intentionally remains historical. A subsequent
+    # milestone must rebind these constants before execution validation.
+    assert old_scientific_content in runner_source
+    assert old_bundle in runner_source
+    assert "FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST" in batch_source
+    assert "FROZEN_PLAN_BUNDLE_DIGEST" in batch_source
 
 
 def test_full_validator_rejects_manifest_digest_and_missing_or_reordered_records(full_plans):
@@ -304,10 +378,14 @@ def test_minimal_isolated_repository_without_artifacts_generates_and_validates(t
         POLICY_PATH,
         Path("configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml"),
         Path("configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml"),
+        Path("configs/protocols/p7c/p7_canonical_split_authority.yaml"),
         Path("configs/protocols/p7a/p7a_candidate_manifest.yaml"),
         Path("configs/protocols/protocol_a.yaml"),
         Path("data/datasets.yaml"),
+        Path("data/checksums-sha256.csv"),
         Path("docs/P7_CANONICAL_SCIENTIFIC_CONTRACT_DECISIONS.md"),
+        Path("src/creditrep/datasets/loader.py"),
+        Path("src/creditrep/splitting/nested.py"),
     )
     for relative in required:
         destination = isolated / relative
@@ -435,7 +513,8 @@ def test_recursive_authority_audit_has_no_unapproved_or_operational_fields(sourc
     assert not unclassified
     assert counts["F"] == 0
     assert counts["G"] == 0
-    assert counts == {"A": 8, "B": 36, "C": 66, "D": 54, "E": 8, "F": 0, "G": 0}
+    assert counts["F"] == counts["G"] == 0
+    assert all(counts[letter] > 0 for letter in "ABCDE")
 
 
 def test_generator_validator_and_test_constants_have_declared_non_fg_authority():

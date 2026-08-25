@@ -1,6 +1,6 @@
-schema_version: 1
-policy_id: p7-canonical-task-plan-v1
-policy_status: implementation_under_review_not_repository_frozen
+schema_version: 2
+policy_id: p7-canonical-task-plan-v2
+policy_status: split_authority_refreeze_under_review_not_repository_frozen
 scientific_contract_binding:
   path: configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml
   commit: 99f907f0a5a8e22daa848396ea7c34799d4d4ecf
@@ -12,6 +12,9 @@ source_bindings:
   p7c4b2a:
     path: configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml
     digest: 4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75
+  split_authority:
+    path: configs/protocols/p7c/p7_canonical_split_authority.yaml
+    digest: 2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a
 seed_realization:
   policy_id: P7_CANONICAL_COMMON_SEED_V1
   policy_status: approved_project_specific_task_manifest_realization
@@ -82,9 +85,9 @@ ordering_policy:
   line_endings: lf
 generator:
   identity: creditrep-p7-canonical-task-plan-generator
-  version: 1
-  source_commit: 99f907f0a5a8e22daa848396ea7c34799d4d4ecf
+  version: 2
+  source_commit: 5e174665d7a766708e1531ac170b4b8338d84f7d
 lock:
   algorithm: sha256-canonical-json
   scope: all_fields_except_lock
-  policy_sha256: 3a2bc0232789640d04687dd7c6f207e14bd6dc321464947e3c2c25e6b0dd54a8
+  policy_sha256: 6f209b9dfa6271f0b364221c86b2e39c960ba261e135d93d1bf1033ff9d43464

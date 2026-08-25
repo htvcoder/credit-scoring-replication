@@ -30,6 +30,10 @@ from creditrep.protocols.p7c4b2a import (
 from creditrep.protocols.p7_canonical_mlp_contract import (
     load_contract as load_scientific_contract,
 )
+from creditrep.protocols.p7_canonical_split_authority import (
+    authority_digest as split_authority_digest,
+    load_authority as load_split_authority,
+)
 
 
 class P7CanonicalTaskPlanError(ValueError):
@@ -99,6 +103,7 @@ class PlanSources:
     contract: dict[str, Any]
     p7a: dict[str, Any]
     p7c4b2a: dict[str, Any]
+    split_authority: dict[str, Any]
     candidates_by_model: dict[str, tuple[dict[str, Any], ...]]
 
 
@@ -151,11 +156,11 @@ def validate_task_plan_policy(policy: Any) -> dict[str, Any]:
         },
         "policy",
     )
-    if root["schema_version"] != 1:
-        _fail("policy.schema_version", "must be 1")
-    if root["policy_id"] != "p7-canonical-task-plan-v1":
+    if root["schema_version"] != 2:
+        _fail("policy.schema_version", "must be 2")
+    if root["policy_id"] != "p7-canonical-task-plan-v2":
         _fail("policy.policy_id", "unexpected policy identity")
-    if root["policy_status"] != "implementation_under_review_not_repository_frozen":
+    if root["policy_status"] != "split_authority_refreeze_under_review_not_repository_frozen":
         _fail("policy.policy_status", "must remain under review")
 
     contract = _exact_keys(
@@ -169,9 +174,16 @@ def validate_task_plan_policy(policy: Any) -> dict[str, Any]:
     }:
         _fail("policy.scientific_contract_binding", "authoritative binding drifted")
 
-    bindings = _exact_keys(root["source_bindings"], {"p7a", "p7c4b2a"}, "policy.source_bindings")
+    bindings = _exact_keys(
+        root["source_bindings"], {"p7a", "p7c4b2a", "split_authority"},
+        "policy.source_bindings",
+    )
     _exact_keys(bindings["p7a"], {"path", "digest"}, "policy.source_bindings.p7a")
     _exact_keys(bindings["p7c4b2a"], {"path", "digest"}, "policy.source_bindings.p7c4b2a")
+    _exact_keys(
+        bindings["split_authority"], {"path", "digest"},
+        "policy.source_bindings.split_authority",
+    )
     if bindings != {
         "p7a": {
             "path": "configs/protocols/p7a/p7a_candidate_manifest.yaml",
@@ -180,6 +192,10 @@ def validate_task_plan_policy(policy: Any) -> dict[str, Any]:
         "p7c4b2a": {
             "path": "configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml",
             "digest": "4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75",
+        },
+        "split_authority": {
+            "path": "configs/protocols/p7c/p7_canonical_split_authority.yaml",
+            "digest": "2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a",
         },
     }:
         _fail("policy.source_bindings", "authoritative source binding drifted")
@@ -298,8 +314,8 @@ def validate_task_plan_policy(policy: Any) -> dict[str, Any]:
     generator = _exact_keys(root["generator"], {"identity", "version", "source_commit"}, "policy.generator")
     if generator != {
         "identity": "creditrep-p7-canonical-task-plan-generator",
-        "version": 1,
-        "source_commit": "99f907f0a5a8e22daa848396ea7c34799d4d4ecf",
+        "version": 2,
+        "source_commit": "5e174665d7a766708e1531ac170b4b8338d84f7d",
     }:
         _fail("policy.generator", "generator provenance drifted")
 
@@ -350,12 +366,35 @@ def load_plan_sources(*, repo_root: Path | None = None) -> PlanSources:
     if p7c4b2a_manifest_digest(b2a) != b2a_binding["digest"]:
         _fail("sources.p7c4b2a", "digest does not match task-plan policy")
 
+    split_binding = policy["source_bindings"]["split_authority"]
+    split_authority = load_split_authority(
+        split_binding["path"], repo_root=root, verify_lock=True
+    )
+    if split_authority_digest(split_authority) != split_binding["digest"]:
+        _fail("sources.split_authority", "digest does not match task-plan policy")
+
     if contract["source_protocol_binding"] != {
         "path": p7a_binding["path"], "sha256": p7a_binding["digest"]
     }:
         _fail("sources.scientific_contract", "P7A binding drifted")
     if contract["candidate_manifest_binding"]["path"] != b2a_binding["path"] or contract["candidate_manifest_binding"]["sha256"] != b2a_binding["digest"]:
         _fail("sources.scientific_contract", "B2a binding drifted")
+    authority_outer = split_authority["outer_cv_authority"]
+    authority_inner = split_authority["inner_cv_authority"]
+    contract_split = contract["split_protocol"]
+    if (
+        split_authority["historical_authority"]["p7a_protocol_digest"]
+        != p7a_binding["digest"]
+        or [item["dataset_id"] for item in split_authority["datasets"]]
+        != contract["dataset_scope"]
+        or authority_outer["strategy"] != contract_split["outer_strategy"]
+        or authority_outer["n_splits"] != contract_split["outer_splits"]
+        or authority_outer["repeats"] != contract_split["outer_repeats"]
+        or authority_outer["root_seed"] != contract_split["root_seed"]
+        or authority_inner["strategy"] != contract_split["inner_strategy"]
+        or authority_inner["n_splits"] != contract_split["inner_splits"]
+    ):
+        _fail("sources.split_authority", "does not preserve the locked MLP split scope")
 
     models = contract["model_scope"]["models"]
     materialized_by_id = {item["id"]: item for item in b2a["models"]}
@@ -377,6 +416,7 @@ def load_plan_sources(*, repo_root: Path | None = None) -> PlanSources:
         contract=contract,
         p7a=p7a,
         p7c4b2a=b2a,
+        split_authority=split_authority,
         candidates_by_model=candidates_by_model,
     )
 
@@ -481,6 +521,8 @@ def _outer_split_binding(sources: PlanSources, partition: Mapping[str, Any]) -> 
     return {
         "p7a_protocol_digest": sources.policy["source_bindings"]["p7a"]["digest"],
         "split_identity_policy": sources.contract["split_protocol"]["split_identity_policy"],
+        "split_authority_id": sources.split_authority["authority_id"],
+        "split_authority_digest": sources.split_authority["lock"]["authority_sha256"],
         "outer_split_key": partition["outer_partition_key"],
     }
 
@@ -540,7 +582,7 @@ def build_inner_task(
         f"candidate={candidate['candidate_id']}/inner-fold={inner_fold:02d}"
     )
     record: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "record_kind": "INNER_LOGICAL_FIT",
         "scientific_contract_digest": sources.contract["lock"]["contract_sha256"],
         "task_plan_scientific_policy_digest": sources.scientific_policy_digest,
@@ -598,7 +640,7 @@ def build_outer_refit_slot(
 ) -> dict[str, Any]:
     slot_key = f"outer-refit-slot/{partition['outer_partition_key']}/model={model_id}"
     record: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": 2,
         "record_kind": "OUTER_REFIT_SLOT",
         "scientific_contract_digest": sources.contract["lock"]["contract_sha256"],
         "task_plan_scientific_policy_digest": sources.scientific_policy_digest,
@@ -662,9 +704,9 @@ def build_manifest(
     counts = policy["task_model"]
     seed = policy["seed_realization"]
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "manifest_kind": "P7_CANONICAL_MLP_TASK_PLAN",
-        "manifest_status": "IMPLEMENTATION_UNDER_REVIEW_NOT_REPOSITORY_FROZEN",
+        "manifest_status": "SPLIT_AUTHORITY_REFREEZE_UNDER_REVIEW_NOT_REPOSITORY_FROZEN",
         "scientific_contract_binding": deepcopy(policy["scientific_contract_binding"]),
         "task_plan_policy_binding": {
             "path": POLICY_PATH.as_posix(),
@@ -730,7 +772,7 @@ def build_checksums(
         OUTER_SLOTS_FILE: deepcopy(dict(outer_stats)),
     }
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "checksum_algorithm": "sha256",
         "files": files,
         "bundle_digest": sha256_canonical(

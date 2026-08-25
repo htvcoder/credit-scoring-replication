@@ -1,6 +1,15 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A scientific contract đã repository-lock ở Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf`, P7C.7B.1 task plan đã frozen ở Git `9dfd7249b5e937564d38f9511ed89048ea833fae`, và P7C.7C.1 synthetic-only single-inner runner đã frozen ở Git `d0dea52b96f88c720b1d54fb8230d9b3d15320b0`. P7C.7C.2 static modulo shard/bounded serial batch executor đang under review: zero-compute audit bao phủ 54,000 logical-fit identities nhưng mỗi batch chỉ chạy tối đa sáu tiny synthetic fits, tối đa hai fresh attempts và luôn mang `execution_class = SYNTHETIC_VALIDATION`. Real-data adapter, production batch/concurrency, canonical resume và outer-refit materializer chưa được triển khai. Timing/projection/execution plan mới chưa được tạo và canonical execution chưa được authorize/submit. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 canonical split authority và refrozen zero-compute task-plan v2 đang under review. P7C.7B.1 được giữ làm `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`; P7C.7C.1 và P7C.7C.2 là implementation đã validated với plan cũ, structurally reusable nhưng chưa rebind. P7C.7C.2A đang suspended chờ canonical P3C materialization và P7C.7C.3 bị blocked. Không có canonical membership, model execution, scientific result, authorization hoặc submission trong milestone này.
+
+## P7C.7B.2 split authority
+
+- Sáu dataset bind exact repository-relative source, existing SHA-256, extracted registry semantics, target mapping, identifier/ignored columns và reader configuration.
+- Loader contract bind source digest và giữ parser-emission row order. Split member là zero-based integer row position, chỉ consume bằng `.iloc`; sorting, filtering và deduplication bị cấm.
+- Outer protocol là repeated stratified 2-fold với repeats 10/10/5/10/5/5, root seed 42 và `shuffle = true`; inner protocol là stratified 5-fold với `shuffle = true` trên outer-train positions.
+- `P7_CANONICAL_SPLIT_SEED_V1` và `P7_CANONICAL_STRATIFIED_ROUND_ROBIN_V1` freeze exact seed/hash/RNG/allocation/member-order semantics; synthetic CPython 3.11 shuffle conformance vectors are part of that scientific authority. CPython 3.11.15 plus pandas/xlrd versions are separately locked designated Linux materialization provenance, not scientific identity; PyYAML is validation tooling provenance.
+- Refrozen plan giữ 90 outer partitions, 54,000 inner logical fits, 270 deferred outer slots và 0 executable outer refits. Tất cả logical-fit ID đổi do new authority binding; candidate/model fields và training seed bundles không đổi.
+- Milestone này explicitly không load dataset rows và không tạo outer/inner membership arrays.
 
 ## Replication core
 
@@ -27,7 +36,8 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là independent review P7C.7C.2 static-shard/bounded synthetic batch executor. Executor chưa có real-data adapter, production concurrency hoặc resume; đây không phải quyền chạy real data hay canonical workload.
+- Bước kế tiếp là independent review của P7C.7B.2, sau đó mới materialize canonical P3C membership trong milestone riêng và rebind/review downstream implementations.
+- P7C.7C.1/P7C.7C.2 provenance rebind and acceptance review can occur only after the split authority and canonical membership artifact are available; neither implementation grants real-data or canonical execution authority.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 

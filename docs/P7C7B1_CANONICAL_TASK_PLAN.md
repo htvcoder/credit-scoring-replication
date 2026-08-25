@@ -2,13 +2,17 @@
 
 ## Status and boundary
 
-P7C.7B.1 implements the deterministic zero-compute bridge from the locked scientific contract at Git `99f907f0a5a8e22daa848396ea7c34799d4d4ecf` and digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c` to a reviewable canonical task plan. The implementation and task-plan policy are under review and are not a repository freeze. No persistent canonical output bundle is checked into the repository.
+The P7C.7B.1 task plan frozen at Git `9dfd7249b5e937564d38f9511ed89048ea833fae` is retained as `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN`. Its scientific-content digest `c9cce396fc9ad391be36bd94f0ecacfeb3569ac4b65f8676f94d6a20e61a6c40` and bundle digest `5e2d5c91bad2f5380bdce516ac7c50db5d076489131c9f9f0b92266119dcd546` remain correct for the authority available at that time. It is historical valid evidence, not invalid or corrupted.
+
+P7C.7B.2 now adds the separate split authority documented in `docs/P7C7B2_CANONICAL_SPLIT_AUTHORITY_REFREEZE.md` and refreezes task-plan schema v2 under review. The v2 policy digest is `6f209b9dfa6271f0b364221c86b2e39c960ba261e135d93d1bf1033ff9d43464`, its scientific-policy digest is `7efd4eea4cd1094ee5b480658f572177598c959026ce61c1c6fea0b2504c48e6`, its generated scientific-content digest is `9cd45ae8873d643835186ddca05e8ca978e2de174a44bb82098c579f6a53bbf8`, and its bundle digest is `8abff2c2947569372190e5dc673e70c8e6e5619ca7be095d0bb41b61d51a5599`. No persistent canonical output bundle is checked into the repository.
+
+The remainder of this document records the P7C.7B.1 design; P7C.7B.2 preserves its candidate/model/training semantics and adds split-authority binding to each task identity.
 
 The implementation defines 54,000 executable `INNER_LOGICAL_FIT` identities and 270 non-executable `OUTER_REFIT_SLOT` identities. It does not read dataset contents, train models, select candidates, materialize outer refits, schedule machines, submit work, or authorize execution.
 
 ## Authoritative bindings
 
-The task-plan policy is `configs/protocols/p7c/p7_canonical_task_plan_policy.yaml`. Its complete policy lock is `3a2bc0232789640d04687dd7c6f207e14bd6dc321464947e3c2c25e6b0dd54a8`. Its scientific-policy digest, which deliberately excludes review status and generator provenance, is `be41bd9522673ab2c0e140d2ae611f816031a947713cc0755e67a91afbe5e501`.
+The historical P7C.7B.1 policy lock was `3a2bc0232789640d04687dd7c6f207e14bd6dc321464947e3c2c25e6b0dd54a8`; its scientific-policy digest was `be41bd9522673ab2c0e140d2ae611f816031a947713cc0755e67a91afbe5e501`. The current repository-native policy path now contains refrozen schema v2 and binds `P7_CANONICAL_SPLIT_AUTHORITY_V1` scientific digest `2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a`.
 
 The generator validates and loads rather than reproduces these sources:
 
