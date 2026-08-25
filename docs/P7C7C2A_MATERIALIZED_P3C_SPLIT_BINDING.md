@@ -8,8 +8,10 @@ downstream provenance rebind is repository-frozen at
 `c7c3e9007b82e3c6f50258e1e9afeee3b2360fde`.
 
 P7C.7C.2A-R adapts the previously suspended membership-binding implementation
-to those identities. The adaptation is **under review** and is not complete
-until Linux and post-commit certification pass.
+to those identities. The implementation is repository-frozen at
+`0cc3920833327486407f3a51755d56c43a950590`. The subsequent P7C.7C.2A-M0
+pre-materialization gate and runbook are under review; this does not mark
+membership materialization complete.
 
 This milestone is zero-model and pre-materialization:
 
@@ -132,3 +134,7 @@ Generation is create-only. Validation independently replays the frozen plan and
 membership evidence. None of these commands loads canonical dataset rows,
 generates memberships, executes a model, submits work, or authorizes canonical
 execution.
+
+The repository still has no safe canonical six-dataset membership-only
+materializer. See `docs/P7C7C2A_M0_PREMATERIALIZATION_RUNBOOK.md`; its Stage 3
+is explicitly NOT YET AUTHORIZED / DO NOT RUN.

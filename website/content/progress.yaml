@@ -4,8 +4,8 @@ project:
   current_phase: 7
   next_phase: 7
   updated_at: "2026-08-25"
-  current_phase7_boundary: "P7C.7B.2 split authority and zero-compute task-plan v2 are repository-frozen at c4b1579c513152895cfea1b7fc67a0b871c816e9, and the P7C.7C.1/P7C.7C.2 downstream provenance rebind is repository-frozen at c7c3e9007b82e3c6f50258e1e9afeee3b2360fde. Historical P7C.7B.1 plans fail closed. P7C.7C.2A-R membership-evidence binding adaptation is under review, not completed; canonical memberships remain unmaterialized and no membership evidence exists yet. P7C.7C.3 remains blocked pending materialization, a separate P3C inner-validation scoring boundary, and a real-data adapter. No real dataset is loaded and scientific/canonical execution remains unauthorized."
-  current_status_summary: "P7C.3: Completed — canonical feasibility pilot accepted at vm-run-003 with CPU feasibility PASS, memory feasibility PASS, and execution stability PASS; this evidence is non-publishable and không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng. Phase 7 remains in progress; scientific execution has chưa bắt đầu and canonical execution is pending/NO-GO. P7C.7C.2A-R adds only a create-only, tamper-evident binding implementation for future membership evidence under the repository-frozen P7C.7B.2 authority/task-plan v2. Tests use synthetic authority-compatible evidence; they do not materialize canonical six-dataset memberships, parse real data, execute models, or create scientific results. Linux and post-commit certification, actual designated-environment materialization, the separate inner-validation scoring boundary, and the real-data adapter remain pending."
+  current_phase7_boundary: "P7C.7B.2 split authority and zero-compute task-plan v2 are repository-frozen at c4b1579c513152895cfea1b7fc67a0b871c816e9, the P7C.7C.1/P7C.7C.2 downstream provenance rebind is repository-frozen at c7c3e9007b82e3c6f50258e1e9afeee3b2360fde, and P7C.7C.2A-R is repository-frozen at 0cc3920833327486407f3a51755d56c43a950590. Historical P7C.7B.1 plans fail closed. P7C.7C.2A-M0 pre-materialization gate and runbook are under review; canonical memberships remain unmaterialized and no membership evidence exists. P7C.7C.3 remains blocked pending a safe membership-only materializer, designated-environment materialization, a separate P3C inner-validation scoring boundary, and a real-data adapter. No real dataset is parsed or loaded and scientific/canonical execution remains unauthorized."
+  current_status_summary: "P7C.3: Completed — canonical feasibility pilot accepted at vm-run-003 with CPU feasibility PASS, memory feasibility PASS, and execution stability PASS; this evidence is non-publishable and không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng. Phase 7 remains in progress; scientific execution has chưa bắt đầu and canonical execution is pending/NO-GO. P7C.7C.2A-R is repository-frozen at 0cc3920833327486407f3a51755d56c43a950590. P7C.7C.2A-M0 adds only an under-review, fail-closed pre-materialization receipt gate for frozen provenance, exact Linux environment versions, opaque-byte dataset checksums, zero-compute task-plan identity, derived 90/450/54,000/270/0 topology, and future output-path safety. Canonical memberships are not generated, real data is not parsed, model execution is not performed, and no authorization or scientific result exists. A safe membership-only materializer, designated Linux validation/materialization, the separate inner-validation scoring boundary, and the real-data adapter remain pending."
 status_enum:
   - planned
   - next
@@ -193,7 +193,7 @@ phases:
     numeric_id: 7
     title: "Core replication run"
     status: "in_progress"
-    summary: "P7C.7B.2 authority/task-plan v2 and the downstream runner/batch provenance rebind are repository-frozen. P7C.7C.2A-R membership-evidence binding adaptation is under review; it has not generated canonical membership evidence. P7C.7C.3 is blocked pending designated-environment materialization, a separate inner-validation scoring boundary, and a real-data adapter. No real-data execution or scientific result exists."
+    summary: "P7C.7B.2 authority/task-plan v2, the downstream runner/batch provenance rebind, and P7C.7C.2A-R at 0cc3920833327486407f3a51755d56c43a950590 are repository-frozen. P7C.7C.2A-M0 pre-materialization gate is under review and has not generated canonical membership evidence or parsed real data. P7C.7C.3 is blocked pending a safe membership-only materializer and designated-environment materialization, a separate inner-validation scoring boundary, and a real-data adapter. No real-data execution or scientific result exists."
     tasks:
       - "P7A: khóa protocol/candidate manifest và kiểm tra integrity trước pilot."
       - "P7B: chạy feasibility pilot non-publishable; không dùng predictive performance để quyết định inclusion."
@@ -213,7 +213,7 @@ phases:
         summary: "P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable."
       - id: "P7C"
         status: "in_progress"
-        summary: "P7C remains in progress. P7C.7B.2 split authority/task-plan v2 is repository-frozen at c4b1579c513152895cfea1b7fc67a0b871c816e9 and the downstream rebind is repository-frozen at c7c3e9007b82e3c6f50258e1e9afeee3b2360fde. P7C.7C.2A-R is under review, canonical membership evidence does not exist, and P7C.7C.3 is blocked. Scientific execution has not started."
+        summary: "P7C remains in progress. P7C.7B.2 split authority/task-plan v2 is repository-frozen at c4b1579c513152895cfea1b7fc67a0b871c816e9, the downstream rebind at c7c3e9007b82e3c6f50258e1e9afeee3b2360fde, and P7C.7C.2A-R at 0cc3920833327486407f3a51755d56c43a950590. P7C.7C.2A-M0 is under review, canonical membership evidence does not exist, real data has not been parsed, and P7C.7C.3 is blocked. Scientific execution has not started."
       - id: "P7C.1"
         status: "completed"
         summary: "Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result."
@@ -267,7 +267,7 @@ phases:
         summary: "Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred."
       - id: "P7C.7"
         status: "in_progress"
-        summary: "Unified readiness remains in progress. P7C.7B.2 split authority and zero-compute task-plan v2 are repository-frozen, and P7C.7C.1/P7C.7C.2 are provenance-rebound exclusively to that identity. Canonical P3C materialization, a separate inner-validation scoring boundary, real-data adapter, production execution, timing/projection and execution-RC work remain required."
+        summary: "Unified readiness remains in progress. P7C.7B.2 split authority and zero-compute task-plan v2, the P7C.7C.1/P7C.7C.2 provenance rebind, and P7C.7C.2A-R are repository-frozen. P7C.7C.2A-M0 pre-materialization gate is under review. A safe canonical P3C membership-only materializer and materialization, a separate inner-validation scoring boundary, real-data adapter, production execution, timing/projection and execution-RC work remain required."
       - id: "P7C.7A"
         status: "completed"
         summary: "Canonical MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. It binds the six approved P0 decisions and accepted P5C tie-break while assigning concrete seed realization to a separately reviewed task-plan freeze; it does not implement or authorize execution."
@@ -285,10 +285,10 @@ phases:
         summary: "Synthetic batch executor provenance rebind is repository-frozen at c7c3e9007b82e3c6f50258e1e9afeee3b2360fde and accepts only P7C.7B.2 v2; historical P7C.7B.1 plans fail closed. It retains bounded serial synthetic-only behavior and grants no real-data or canonical execution authority."
       - id: "P7C.7C.2A"
         status: "in_progress"
-        summary: "P7C.7C.2A-R membership-evidence binding adaptation is under review. It derives 450 expected logical split coordinates from the frozen authority/task plan and proves 54,000 logical-fit resolution using synthetic evidence only. Canonical memberships are not materialized, no membership evidence exists yet, no real dataset is loaded, and no execution is authorized."
+        summary: "P7C.7C.2A-R membership-evidence binding adaptation is repository-frozen at 0cc3920833327486407f3a51755d56c43a950590. P7C.7C.2A-M0 fail-closed pre-materialization gate and operator runbook are under review; the gate validates frozen provenance, exact designated Linux versions, six opaque-byte checksums, zero-compute task-plan identity, derived 90/450/54,000/270/0 topology, and a future create-only output target. Canonical memberships are not materialized, no membership evidence exists, no real dataset is parsed or loaded, and no execution is authorized."
       - id: "P7C.7C.3"
         status: "blocked"
-        summary: "Blocked pending canonical P3C membership materialization, the separate P3C inner-validation scoring boundary, and a real-data adapter. Canonical execution is not ready or authorized."
+        summary: "Blocked pending a reviewed safe membership-only interface, canonical P3C membership materialization, the separate P3C inner-validation scoring boundary, and a real-data adapter. Canonical execution is not ready or authorized."
   - id: "Phase 8"
     numeric_id: 8
     title: "Modern reassessment"
