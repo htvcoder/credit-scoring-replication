@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from creditrep.config.loader import canonical_json, sha256_canonical
+from creditrep.metrics import compute_roc_auc
 from creditrep.models.neural.network import ConfigurableMLP, architecture_metadata
 from creditrep.models.neural.nested_cv import EarlyStoppingSplit, create_early_stopping_split
 from creditrep.models.neural.exceptions import NeuralInputError
@@ -46,10 +47,15 @@ from creditrep.protocols.p7_canonical_task_plan import (
 
 
 RUNNER_ID = "creditrep-p7-canonical-single-inner-runner"
-RUNNER_VERSION = 1
+RUNNER_VERSION = 2
+RESULT_SCHEMA_VERSION = 2
 TRAINING_POLICY_ID = "P7_CANONICAL_INNER_RMSPROP_V1"
 EXECUTION_CLASS = "SYNTHETIC_VALIDATION"
 RESULT_KIND = "P7_CANONICAL_INNER_RUNNER_SYNTHETIC_VALIDATION_RESULT"
+MEMBERSHIP_SOURCE = "synthetic_validation"
+MEMBERSHIP_DIGEST_DOMAIN = "p7c7c3a-synthetic-inner-membership-v1"
+SCORING_TARGET_DIGEST_DOMAIN = "p7c7c3a-scoring-target-v1"
+SCORING_PROBABILITY_DIGEST_DOMAIN = "p7c7c3a-scoring-probability-v1"
 FROZEN_TASK_PLAN_BINDING = frozen_p7c7b2_task_plan_binding()
 FROZEN_TASK_PLAN_COMMIT = FROZEN_TASK_PLAN_BINDING["frozen_task_plan_commit"]
 FROZEN_PLAN_SCIENTIFIC_CONTENT_DIGEST = FROZEN_TASK_PLAN_BINDING[
@@ -60,6 +66,8 @@ TERMINAL_OUTCOMES = frozenset(
     {"SUCCESS", "DETERMINISTIC_SCIENTIFIC_FAILURE", "INVALID_INPUT", "RUNTIME_FAILURE"}
 )
 SYNTHETIC_FIXTURE_ID = "p7c7c1-canonical-tiny-mixed-v1"
+SYNTHETIC_INNER_TRAIN_INDICES = tuple(range(32))
+SYNTHETIC_INNER_VALIDATION_INDICES = tuple(range(32, 40))
 
 
 class CanonicalInnerRunnerError(RuntimeError):
@@ -94,6 +102,21 @@ class SyntheticPartition:
     row_ids: tuple[int, ...]
     numeric_features: tuple[str, ...]
     categorical_features: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class SyntheticInnerMembership:
+    """Role-bound synthetic membership; never canonical M2 evidence."""
+
+    membership_source: str
+    split_identity: str
+    split_binding_digest: str
+    inner_train_indices: tuple[int, ...]
+    inner_validation_indices: tuple[int, ...]
+    inner_train_count: int
+    inner_validation_count: int
+    inner_train_digest: str
+    inner_validation_digest: str
 
 
 @dataclass(frozen=True)
@@ -314,6 +337,264 @@ def synthetic_fixture_digest(partition: SyntheticPartition) -> str:
         "categorical_features": list(partition.categorical_features),
     }
     return sha256_canonical(payload)
+
+
+def synthetic_membership_digest(
+    role: str,
+    indices: Sequence[int],
+    *,
+    split_identity: str,
+    split_binding_digest: str,
+) -> str:
+    """Hash one synthetic row role with explicit domain and split binding."""
+
+    allowed_roles = {
+        "inner_train",
+        "inner_validation",
+        "gradient_training",
+        "early_stopping_holdout",
+        "scoring",
+    }
+    if role not in allowed_roles:
+        _fail("synthetic membership role is not recognized")
+    values = list(indices)
+    if any(type(index) is not int or index < 0 for index in values):
+        _fail("synthetic membership indices must be non-negative integers")
+    if len(set(values)) != len(values):
+        _fail("synthetic membership indices must be unique")
+    return sha256_canonical(
+        {
+            "domain": MEMBERSHIP_DIGEST_DOMAIN,
+            "membership_source": MEMBERSHIP_SOURCE,
+            "role": role,
+            "split_identity": split_identity,
+            "split_binding_digest": split_binding_digest,
+            "indices": values,
+        }
+    )
+
+
+def build_synthetic_inner_membership(
+    task: Mapping[str, Any], partition: SyntheticPartition
+) -> SyntheticInnerMembership:
+    """Build the sole accepted synthetic split for one logical task coordinate."""
+
+    split_binding = task.get("split_binding")
+    if not isinstance(split_binding, dict) or not isinstance(
+        split_binding.get("inner_split_key"), str
+    ):
+        _fail("synthetic membership requires the task's exact inner split binding")
+    if tuple(partition.row_ids) != tuple(range(40)):
+        _fail("synthetic membership requires the exact approved fixture row identity")
+    split_identity = split_binding["inner_split_key"]
+    split_binding_digest = sha256_canonical(split_binding)
+    inner_train = SYNTHETIC_INNER_TRAIN_INDICES
+    inner_validation = SYNTHETIC_INNER_VALIDATION_INDICES
+    return SyntheticInnerMembership(
+        membership_source=MEMBERSHIP_SOURCE,
+        split_identity=split_identity,
+        split_binding_digest=split_binding_digest,
+        inner_train_indices=inner_train,
+        inner_validation_indices=inner_validation,
+        inner_train_count=len(inner_train),
+        inner_validation_count=len(inner_validation),
+        inner_train_digest=synthetic_membership_digest(
+            "inner_train",
+            inner_train,
+            split_identity=split_identity,
+            split_binding_digest=split_binding_digest,
+        ),
+        inner_validation_digest=synthetic_membership_digest(
+            "inner_validation",
+            inner_validation,
+            split_identity=split_identity,
+            split_binding_digest=split_binding_digest,
+        ),
+    )
+
+
+def _validate_synthetic_inner_membership(
+    task: Mapping[str, Any],
+    partition: SyntheticPartition,
+    membership: SyntheticInnerMembership,
+) -> SyntheticInnerMembership:
+    """Fail closed on missing, mutated, swapped, overlapping, or stale roles."""
+
+    if not isinstance(membership, SyntheticInnerMembership):
+        _fail("execution requires an explicit SyntheticInnerMembership scoring boundary")
+    row_ids = set(partition.row_ids)
+    train = membership.inner_train_indices
+    scoring = membership.inner_validation_indices
+    for role, values in (("inner_train", train), ("inner_validation", scoring)):
+        if not isinstance(values, tuple) or not values:
+            _fail(f"{role}_indices must be a non-empty tuple")
+        if any(type(index) is not int or index not in row_ids for index in values):
+            _fail(f"{role}_indices contain an out-of-range row identity")
+        if len(set(values)) != len(values):
+            _fail(f"{role}_indices contain duplicate row identities")
+    if set(train) & set(scoring):
+        _fail("synthetic inner train and inner validation memberships overlap")
+    if set(train) | set(scoring) != row_ids:
+        _fail("synthetic inner train and inner validation must cover the fixture exactly")
+
+    expected = build_synthetic_inner_membership(task, partition)
+    if membership.membership_source != MEMBERSHIP_SOURCE:
+        _fail("synthetic membership source drifted or claims non-synthetic evidence")
+    if (
+        membership.split_identity != expected.split_identity
+        or membership.split_binding_digest != expected.split_binding_digest
+    ):
+        _fail("synthetic membership is bound to a stale or wrong split coordinate")
+    if (
+        membership.inner_train_count != len(train)
+        or membership.inner_validation_count != len(scoring)
+    ):
+        _fail("synthetic membership count drifted")
+    train_digest = synthetic_membership_digest(
+        "inner_train",
+        train,
+        split_identity=membership.split_identity,
+        split_binding_digest=membership.split_binding_digest,
+    )
+    scoring_digest = synthetic_membership_digest(
+        "inner_validation",
+        scoring,
+        split_identity=membership.split_identity,
+        split_binding_digest=membership.split_binding_digest,
+    )
+    if (
+        membership.inner_train_digest != train_digest
+        or membership.inner_validation_digest != scoring_digest
+    ):
+        _fail("synthetic membership digest binding drifted")
+    if train != expected.inner_train_indices or scoring != expected.inner_validation_indices:
+        _fail("synthetic membership differs from the exact accepted fixture split")
+    return membership
+
+
+def _membership_role(
+    membership: SyntheticInnerMembership, role: str, indices: Sequence[int]
+) -> dict[str, Any]:
+    return {
+        "count": len(indices),
+        "digest": synthetic_membership_digest(
+            role,
+            indices,
+            split_identity=membership.split_identity,
+            split_binding_digest=membership.split_binding_digest,
+        ),
+    }
+
+
+def _data_roles(
+    membership: SyntheticInnerMembership, split: EarlyStoppingSplit
+) -> dict[str, Any]:
+    return {
+        "membership_source": MEMBERSHIP_SOURCE,
+        "split_identity": membership.split_identity,
+        "split_binding_digest": membership.split_binding_digest,
+        "inner_train": _membership_role(
+            membership, "inner_train", membership.inner_train_indices
+        ),
+        "inner_validation": _membership_role(
+            membership, "inner_validation", membership.inner_validation_indices
+        ),
+        "gradient_training": _membership_role(
+            membership, "gradient_training", split.train_indices
+        ),
+        "early_stopping_holdout": _membership_role(
+            membership, "early_stopping_holdout", split.validation_indices
+        ),
+        "scoring": _membership_role(
+            membership, "scoring", membership.inner_validation_indices
+        ),
+    }
+
+
+def _validate_candidate_scoring(
+    value: Any,
+    *,
+    fixture: SyntheticPartition,
+    membership: SyntheticInnerMembership,
+    model_digest: str,
+) -> dict[str, Any]:
+    scoring = _exact_keys(
+        value,
+        {
+            "purpose",
+            "membership_role",
+            "metric",
+            "prediction_semantics",
+            "prediction_records",
+            "scoring_target_digest",
+            "scoring_probability_digest",
+            "restored_model_state_digest",
+            "post_scoring_model_state_digest",
+        },
+        "result.candidate_scoring",
+    )
+    if (
+        scoring["purpose"] != "candidate_selection"
+        or scoring["membership_role"] != "inner_validation"
+        or scoring["prediction_semantics"]
+        != {
+            "probability_of_class": 1,
+            "class_meaning": "bad/default",
+            "transform": "sigmoid",
+        }
+    ):
+        _fail("result candidate-scoring role or prediction semantics drifted")
+    records = scoring["prediction_records"]
+    if (
+        not isinstance(records, list)
+        or len(records) != membership.inner_validation_count
+    ):
+        _fail("result candidate-scoring prediction count drifted")
+    targets: list[int] = []
+    probabilities: list[float] = []
+    for offset, (record, expected_row_id) in enumerate(
+        zip(records, membership.inner_validation_indices, strict=True)
+    ):
+        item = _exact_keys(
+            record,
+            {"row_id", "y_true", "probability_class_1"},
+            f"result.candidate_scoring.prediction_records[{offset}]",
+        )
+        probability = item["probability_class_1"]
+        expected_target = int(fixture.target.loc[expected_row_id])
+        if (
+            item["row_id"] != expected_row_id
+            or type(item["y_true"]) is not int
+            or item["y_true"] != expected_target
+            or not isinstance(probability, (int, float))
+            or isinstance(probability, bool)
+            or not math.isfinite(float(probability))
+            or not 0.0 <= float(probability) <= 1.0
+        ):
+            _fail("result candidate-scoring row identity, target, or probability drifted")
+        targets.append(item["y_true"])
+        probabilities.append(float(probability))
+    if (
+        scoring["scoring_target_digest"] != _scoring_target_digest(records)
+        or scoring["scoring_probability_digest"]
+        != _scoring_probability_digest(records)
+    ):
+        _fail("result candidate-scoring target/probability digest drifted")
+    expected_metric = compute_roc_auc(targets, probabilities).to_dict()
+    if (
+        expected_metric["status"] != "valid"
+        or scoring["metric"] != expected_metric
+        or expected_metric["metric_id"] != "roc_auc"
+        or expected_metric["metric_version"] != "1.0"
+        or expected_metric["direction"] != "maximize"
+    ):
+        _fail("result candidate score is not the typed inner-validation ROC-AUC")
+    if (
+        scoring["restored_model_state_digest"] != model_digest
+        or scoring["post_scoring_model_state_digest"] != model_digest
+    ):
+        _fail("result candidate scoring did not preserve the restored model state")
+    return scoring
 
 
 def canonical_training_policy(task: Mapping[str, Any]) -> dict[str, Any]:
@@ -544,13 +825,143 @@ def _train_canonical_inner(
     )
 
 
+def _scoring_target_digest(records: Sequence[Mapping[str, Any]]) -> str:
+    return sha256_canonical(
+        {
+            "domain": SCORING_TARGET_DIGEST_DOMAIN,
+            "rows": [
+                {"row_id": record["row_id"], "y_true": record["y_true"]}
+                for record in records
+            ],
+        }
+    )
+
+
+def _scoring_probability_digest(records: Sequence[Mapping[str, Any]]) -> str:
+    return sha256_canonical(
+        {
+            "domain": SCORING_PROBABILITY_DIGEST_DOMAIN,
+            "rows": [
+                {
+                    "row_id": record["row_id"],
+                    "probability_class_1": record["probability_class_1"],
+                }
+                for record in records
+            ],
+        }
+    )
+
+
+def _score_restored_model(
+    model: Any,
+    scoring_matrix: pd.DataFrame,
+    scoring_target: pd.Series,
+    membership: SyntheticInnerMembership,
+) -> dict[str, Any]:
+    """Score exact inner validation after restoration without changing model state."""
+
+    torch = require_torch()
+    expected_indices = membership.inner_validation_indices
+    if (
+        tuple(scoring_matrix.index) != expected_indices
+        or tuple(scoring_target.index) != expected_indices
+    ):
+        raise DeterministicScientificFailure(
+            "scoring rows do not equal exact persisted synthetic inner validation"
+        )
+    restored_digest = model_state_digest(model)
+    model.eval()
+    scoring_X = torch.as_tensor(
+        scoring_matrix.to_numpy(dtype=np.float32, copy=True), dtype=torch.float32
+    )
+    with torch.no_grad():
+        probabilities = torch.sigmoid(model(scoring_X).reshape(-1)).cpu().numpy()
+    if (
+        len(probabilities) != len(expected_indices)
+        or not np.isfinite(probabilities).all()
+        or ((probabilities < 0.0) | (probabilities > 1.0)).any()
+    ):
+        raise DeterministicScientificFailure(
+            "inner-validation scoring probabilities are invalid"
+        )
+    post_scoring_digest = model_state_digest(model)
+    if post_scoring_digest != restored_digest:
+        raise DeterministicScientificFailure("candidate scoring changed restored model state")
+    records = [
+        {
+            "row_id": row_id,
+            "y_true": int(scoring_target.loc[row_id]),
+            "probability_class_1": float(probability),
+        }
+        for row_id, probability in zip(expected_indices, probabilities, strict=True)
+    ]
+    metric = compute_roc_auc(
+        [record["y_true"] for record in records],
+        [record["probability_class_1"] for record in records],
+    )
+    if metric.status != "valid" or metric.value is None:
+        raise DeterministicScientificFailure(
+            "synthetic inner-validation ROC-AUC is not a valid finite candidate score"
+        )
+    return {
+        "purpose": "candidate_selection",
+        "membership_role": "inner_validation",
+        "metric": metric.to_dict(),
+        "prediction_semantics": {
+            "probability_of_class": 1,
+            "class_meaning": "bad/default",
+            "transform": "sigmoid",
+        },
+        "prediction_records": records,
+        "scoring_target_digest": _scoring_target_digest(records),
+        "scoring_probability_digest": _scoring_probability_digest(records),
+        "restored_model_state_digest": restored_digest,
+        "post_scoring_model_state_digest": post_scoring_digest,
+    }
+
+
 def _preprocess_synthetic_partition(
-    task: Mapping[str, Any], partition: SyntheticPartition, *, repo_root: Path | None
-) -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series, EarlyStoppingSplit, dict[str, Any]]:
+    task: Mapping[str, Any],
+    partition: SyntheticPartition,
+    membership: SyntheticInnerMembership,
+    *,
+    repo_root: Path | None,
+) -> tuple[
+    pd.DataFrame,
+    pd.Series,
+    pd.DataFrame,
+    pd.Series,
+    pd.DataFrame,
+    pd.Series,
+    EarlyStoppingSplit,
+    dict[str, Any],
+]:
     seed = task["scientific_seed_bundle"]["early_stopping_holdout"]
     split = create_early_stopping_split(
-        partition.row_ids, partition.target.loc[list(partition.row_ids)], seed=seed
+        membership.inner_train_indices,
+        partition.target.loc[list(membership.inner_train_indices)],
+        seed=seed,
     )
+    source = set(membership.inner_train_indices)
+    gradient = set(split.train_indices)
+    holdout = set(split.validation_indices)
+    scoring = set(membership.inner_validation_indices)
+    if not holdout or not holdout < source:
+        raise DeterministicScientificFailure(
+            "early-stopping holdout is not a strict subset of exact inner train"
+        )
+    if (
+        gradient != source - holdout
+        or gradient & holdout
+        or gradient | holdout != source
+    ):
+        raise DeterministicScientificFailure(
+            "gradient and early-stopping memberships do not partition exact inner train"
+        )
+    if scoring & (gradient | holdout):
+        raise DeterministicScientificFailure(
+            "inner-validation scoring membership overlaps a training role"
+        )
     protocol_config = load_protocol_a_config(repo_root=repo_root)
     pipeline = ProtocolAPreprocessingPipeline(
         numeric_features=partition.numeric_features,
@@ -561,9 +972,16 @@ def _preprocess_synthetic_partition(
     gradient_target = partition.target.loc[list(split.train_indices)].copy(deep=True)
     holdout_features = partition.features.loc[list(split.validation_indices)].copy(deep=True)
     holdout_target = partition.target.loc[list(split.validation_indices)].copy(deep=True)
+    scoring_features = partition.features.loc[
+        list(membership.inner_validation_indices)
+    ].copy(deep=True)
+    scoring_target = partition.target.loc[
+        list(membership.inner_validation_indices)
+    ].copy(deep=True)
     pipeline.fit(gradient_features, gradient_target)
     train_matrix = pipeline.transform(gradient_features)
     validation_matrix = pipeline.transform(holdout_features)
+    scoring_matrix = pipeline.transform(scoring_features)
     metadata = pipeline.get_metadata()
     if metadata["fitted_row_count"] != len(split.train_indices):
         raise DeterministicScientificFailure("preprocessing fitted-row boundary drifted")
@@ -572,6 +990,8 @@ def _preprocess_synthetic_partition(
         gradient_target,
         validation_matrix,
         holdout_target,
+        scoring_matrix,
+        scoring_target,
         split,
         metadata,
     )
@@ -583,9 +1003,10 @@ def _result_digest(result: Mapping[str, Any]) -> str:
     return sha256_canonical(payload)
 
 
-def execute_synthetic_inner_logical_fit(
+def _execute_synthetic_inner_fit_core(
     task: ValidatedInnerTask,
     partition: SyntheticPartition,
+    membership: SyntheticInnerMembership,
     *,
     repo_root: Path | None = None,
     training_overrides: Mapping[str, Any] | None = None,
@@ -603,12 +1024,32 @@ def execute_synthetic_inner_logical_fit(
     if architecture_overrides:
         _fail("canonical architecture/class-convention overrides are forbidden")
     fixture = _validate_synthetic_partition(partition)
+    validated_membership = _validate_synthetic_inner_membership(
+        task.record, fixture, membership
+    )
     try:
-        train, train_y, validation, validation_y, split, preprocessing = (
-            _preprocess_synthetic_partition(task.record, fixture, repo_root=repo_root)
+        (
+            train,
+            train_y,
+            validation,
+            validation_y,
+            scoring,
+            scoring_y,
+            split,
+            preprocessing,
+        ) = (
+            _preprocess_synthetic_partition(
+                task.record,
+                fixture,
+                validated_membership,
+                repo_root=repo_root,
+            )
         )
         outcome = _train_canonical_inner(
             task.record, train, train_y, validation, validation_y
+        )
+        candidate_scoring = _score_restored_model(
+            outcome.model, scoring, scoring_y, validated_membership
         )
     except CanonicalInnerRunnerError:
         raise
@@ -627,13 +1068,15 @@ def execute_synthetic_inner_logical_fit(
         "metadata_digest": sha256_canonical(preprocessing),
         "fitted_row_count": preprocessing["fitted_row_count"],
         "output_feature_count": len(preprocessing["final_output_feature_order"]),
+        "fit_membership_role": "gradient_training",
         "gradient_row_identity_digest": sha256_canonical(list(split.train_indices)),
         "holdout_row_identity_digest": sha256_canonical(list(split.validation_indices)),
     }
     result: dict[str, Any] = {
-        "schema_version": 1,
+        "schema_version": RESULT_SCHEMA_VERSION,
         "result_kind": RESULT_KIND,
         "execution_class": EXECUTION_CLASS,
+        "publishable": False,
         "terminal_status": "SUCCESS",
         "logical_fit_id": task.record["logical_fit_id"],
         "logical_fit_key": task.record["logical_fit_key"],
@@ -693,16 +1136,19 @@ def execute_synthetic_inner_logical_fit(
             "feature_columns": list(fixture.features.columns),
             "target_semantics": "synthetic_binary_fixture_only_not_scientific_evidence",
         },
+        "data_roles": _data_roles(validated_membership, split),
         "preprocessing": preprocessing_identity,
         "early_stopping": {
+            "membership_role": "early_stopping_holdout",
+            "quantity": "binary_cross_entropy_validation_loss",
             "holdout_seed": split.seed,
             "holdout_split_hash": split.split_hash,
-            "source_row_count": len(fixture.row_ids),
+            "source_row_count": len(validated_membership.inner_train_indices),
             "gradient_row_count": len(split.train_indices),
             "holdout_row_count": len(split.validation_indices),
             "overlap_count": len(set(split.train_indices) & set(split.validation_indices)),
             "union_matches_source": set(split.train_indices) | set(split.validation_indices)
-            == set(fixture.row_ids),
+            == set(validated_membership.inner_train_indices),
             "best_epoch_number_1_based": outcome.best_epoch_number_1_based,
             "epochs_executed": outcome.epochs_executed,
             "triggered": outcome.early_stopping_triggered,
@@ -716,10 +1162,38 @@ def execute_synthetic_inner_logical_fit(
         },
         "best_validation_loss": outcome.best_validation_loss,
         "restored_validation_loss": outcome.restored_validation_loss,
+        "candidate_scoring": candidate_scoring,
         "optimizer_runtime": outcome.optimizer,
         "model_architecture": outcome.architecture,
         "model_state_digest": outcome.model_state_digest,
     }
+    return result
+
+
+def execute_synthetic_inner_logical_fit(
+    task: ValidatedInnerTask,
+    partition: SyntheticPartition,
+    membership: SyntheticInnerMembership,
+    *,
+    repo_root: Path | None = None,
+    training_overrides: Mapping[str, Any] | None = None,
+    architecture_overrides: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Execute, seal, and validate one synthetic logical fit.
+
+    The validator independently reconstructs this same core payload from frozen
+    inputs.  Keeping construction here prevents result-provided model output
+    from becoming an authority and avoids recursive validation.
+    """
+
+    result = _execute_synthetic_inner_fit_core(
+        task,
+        partition,
+        membership,
+        repo_root=repo_root,
+        training_overrides=training_overrides,
+        architecture_overrides=architecture_overrides,
+    )
     result["integrity"] = {
         "algorithm": "sha256-canonical-json",
         "scope": "all_fields_except_integrity",
@@ -737,6 +1211,7 @@ def validate_inner_result(
             "schema_version",
             "result_kind",
             "execution_class",
+            "publishable",
             "terminal_status",
             "logical_fit_id",
             "logical_fit_key",
@@ -749,11 +1224,13 @@ def validate_inner_result(
             "training_policy",
             "runtime_provenance",
             "synthetic_fixture",
+            "data_roles",
             "preprocessing",
             "early_stopping",
             "validation_history",
             "best_validation_loss",
             "restored_validation_loss",
+            "candidate_scoring",
             "optimizer_runtime",
             "model_architecture",
             "model_state_digest",
@@ -761,9 +1238,9 @@ def validate_inner_result(
         },
         "result",
     )
-    if root["schema_version"] != 1 or root["result_kind"] != RESULT_KIND:
+    if root["schema_version"] != RESULT_SCHEMA_VERSION or root["result_kind"] != RESULT_KIND:
         _fail("result schema/kind drifted")
-    if root["execution_class"] != EXECUTION_CLASS:
+    if root["execution_class"] != EXECUTION_CLASS or root["publishable"] is not False:
         _fail("P7C.7C.1 accepts only SYNTHETIC_VALIDATION results")
     if root["terminal_status"] != "SUCCESS" or root["terminal_status"] not in TERMINAL_OUTCOMES:
         _fail("successful result terminal status drifted")
@@ -875,6 +1352,8 @@ def validate_inner_result(
     early = _exact_keys(
         root["early_stopping"],
         {
+            "membership_role",
+            "quantity",
             "holdout_seed",
             "holdout_split_hash",
             "source_row_count",
@@ -1008,10 +1487,25 @@ def validate_inner_result(
         "target_semantics": "synthetic_binary_fixture_only_not_scientific_evidence",
     }:
         _fail("result synthetic-only provenance drifted")
+    expected_membership = build_synthetic_inner_membership(
+        expected_task, expected_fixture
+    )
     try:
-        _, _, validation_matrix, _, expected_split, expected_preprocessing = (
+        (
+            _,
+            _,
+            validation_matrix,
+            _,
+            _,
+            _,
+            expected_split,
+            expected_preprocessing,
+        ) = (
             _preprocess_synthetic_partition(
-                expected_task, expected_fixture, repo_root=repo_root
+                expected_task,
+                expected_fixture,
+                expected_membership,
+                repo_root=repo_root,
             )
         )
     except Exception as exc:
@@ -1025,15 +1519,20 @@ def validate_inner_result(
         "metadata_digest": sha256_canonical(expected_preprocessing),
         "fitted_row_count": expected_preprocessing["fitted_row_count"],
         "output_feature_count": len(expected_preprocessing["final_output_feature_order"]),
+        "fit_membership_role": "gradient_training",
         "gradient_row_identity_digest": sha256_canonical(list(expected_split.train_indices)),
         "holdout_row_identity_digest": sha256_canonical(list(expected_split.validation_indices)),
     }
+    if root["data_roles"] != _data_roles(expected_membership, expected_split):
+        _fail("result three-way membership role provenance drifted")
     if root["preprocessing"] != expected_preprocessing_identity:
         _fail("result preprocessing identity/provenance drifted")
     if (
-        early["holdout_seed"] != expected_split.seed
+        early["membership_role"] != "early_stopping_holdout"
+        or early["quantity"] != "binary_cross_entropy_validation_loss"
+        or early["holdout_seed"] != expected_split.seed
         or early["holdout_split_hash"] != expected_split.split_hash
-        or early["source_row_count"] != len(expected_fixture.row_ids)
+        or early["source_row_count"] != expected_membership.inner_train_count
         or early["gradient_row_count"] != len(expected_split.train_indices)
         or early["holdout_row_count"] != len(expected_split.validation_indices)
     ):
@@ -1081,6 +1580,36 @@ def validate_inner_result(
         or any(character not in "0123456789abcdef" for character in root["model_state_digest"])
     ):
         _fail("result model-state digest is malformed")
+    _validate_candidate_scoring(
+        root["candidate_scoring"],
+        fixture=expected_fixture,
+        membership=expected_membership,
+        model_digest=root["model_state_digest"],
+    )
+    try:
+        authoritative_task = validate_frozen_inner_task(
+            expected_task,
+            plan_validation=frozen_plan_validation_record(),
+            repo_root=repo_root,
+        )
+        authoritative_result = _execute_synthetic_inner_fit_core(
+            authoritative_task,
+            expected_fixture,
+            expected_membership,
+            repo_root=repo_root,
+        )
+    except CanonicalInnerRunnerError:
+        raise
+    except Exception as exc:
+        raise InvalidInnerInputError(
+            f"cannot reconstruct authoritative synthetic model evidence: {exc}"
+        ) from exc
+    supplied_payload = copy.deepcopy(root)
+    supplied_payload.pop("integrity")
+    if supplied_payload != authoritative_result:
+        _fail(
+            "result differs from authoritative deterministic synthetic reconstruction"
+        )
     integrity = _exact_keys(
         root["integrity"], {"algorithm", "scope", "result_sha256"},
         "result.integrity",
@@ -1175,8 +1704,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 }
             else:
                 fixture = build_synthetic_fixture(args.fixture_id)
+                membership = build_synthetic_inner_membership(task.record, fixture)
                 result = execute_synthetic_inner_logical_fit(
-                    task, fixture, repo_root=args.repo_root
+                    task, fixture, membership, repo_root=args.repo_root
                 )
                 write_inner_result(result, args.output_file, repo_root=args.repo_root)
                 output = {
