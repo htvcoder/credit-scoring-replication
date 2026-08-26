@@ -3,7 +3,9 @@
 ## Status and immutable boundary
 
 P7C.7C.2A-R is repository-frozen at
-`0cc3920833327486407f3a51755d56c43a950590`. This M0 gate is under review.
+`0cc3920833327486407f3a51755d56c43a950590`. M0 is repository-frozen at
+`426b01347e1749ab98caa455446f36f0d6a95aed`, and its designated-Linux
+preflight returned `READY`.
 It audits whether one designated Linux environment is ready for a later,
 separately authorized, one-time canonical P3C membership materialization.
 
@@ -62,11 +64,12 @@ memberships. Its output is canonical JSON, created with no-overwrite hard-link
 publication after symlink checks. Validation deterministically replays the
 task plan and evidence.
 
-No safe canonical six-dataset membership-only materialization CLI currently
-exists. `scripts/create_nested_cv_artifact.py` is not suitable: it runs the
+P7C.7C.2A-M1 now implements a safe canonical six-dataset membership-only CLI
+and read-only validator, but they remain under engineering review. The
+repository milestone used synthetic fixtures only and did not run Stage 3.
+`scripts/create_nested_cv_artifact.py` remains unsuitable because it runs the
 P3C preprocessing-validation harness and its writer has old temporary-output
-cleanup behavior. Therefore Stage 3 below has no command yet. This is the
-missing interface that must be implemented and reviewed before a one-shot run.
+cleanup behavior.
 
 ## Stage 1 — pre-materialization audit/preflight
 
@@ -145,11 +148,22 @@ authorization.
 
 ## Stage 3 — future explicit materialization
 
-**NOT YET AUTHORIZED — DO NOT RUN.**
+**CANONICAL RUN NOT YET AUTHORIZED — DO NOT RUN.**
 
-There is no exact safe command to provide. Do not substitute the historical
-P3C preprocessing-validation script and do not assemble an ad hoc Python
-command. A later milestone must add a membership-only interface that:
+After M1 engineering review and a separate operator go decision, the exact
+membership-only command will be:
+
+```bash
+python -m creditrep.protocols.p7_canonical_membership_materializer \
+  --repo-root <repo> \
+  materialize \
+  --approved-output-root <approved-root> \
+  --output <fresh-target> \
+  --preflight-receipt <fresh-M0-receipt>
+```
+
+Do not run it from this milestone and do not substitute the historical P3C
+preprocessing-validation script. The M1 interface:
 
 - revalidates the M0 receipt and all inputs immediately before creation;
 - loads each frozen source once with its expected checksum;
@@ -161,13 +175,22 @@ command. A later milestone must add a membership-only interface that:
 
 ## Stage 4 — post-materialization validation
 
-This stage is also future work and must not be interpreted as available now.
-The eventual validator must verify the closed evidence file set, checksums,
-P3C structure and all membership invariants; reproduce exactly 90/450
-membership topology; prove all 54,000 logical fits resolve once; confirm all
-270 outer refits remain deferred and zero are executable; publish the
-P7C.7C.2A-R binding manifest create-only; and validate that manifest by full
-deterministic replay.
+M1 implements the read-only validator below, but no canonical output exists to
+validate in this milestone:
+
+```bash
+python -m creditrep.protocols.p7_canonical_membership_materializer \
+  --repo-root <repo> \
+  validate \
+  --output <existing-target> \
+  --task-plan-dir <frozen-v2-plan>
+```
+
+The validator verifies the closed evidence file set and checksums, validates
+P3C structure and all membership invariants, reproduces exactly 90/450
+membership topology, proves all 54,000 logical fits resolve once, confirms all
+270 outer refits remain deferred and zero are executable; and proves
+P7C.7C.2A-R compatibility by full deterministic in-memory replay.
 
 Materialization acceptance would establish immutable split evidence only. It
 would not authorize canonical model execution. The separate P3C

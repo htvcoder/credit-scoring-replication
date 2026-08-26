@@ -187,6 +187,22 @@ def test_repository_provenance_passes_on_expected_development_branch(
     assert observed["observed_branch"] == provenance_repo["development_branch"]
     assert observed["branch_matches_expected"] is True
     assert observed["head_detached"] is False
+    assert observed["git_available"] is True
+    assert observed["git_dirty"] is False
+    assert observed["git_dirty_policy"] == (
+        "git_status_porcelain_honors_repository_ignore_rules"
+    )
+
+
+def test_repository_provenance_observes_dirty_state_without_blocking_identity(
+    provenance_repo,
+):
+    (provenance_repo["repo"] / "untracked-provenance.txt").write_text(
+        "dirty\n", encoding="utf-8"
+    )
+    observed = observe_repository_provenance(provenance_repo["repo"])
+    assert observed["valid"] is True
+    assert observed["git_dirty"] is True
 
 
 def test_repository_provenance_passes_on_different_branch_and_receipt_records_it(

@@ -1,6 +1,6 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority và zero-compute task-plan v2 đã repository-freeze tại `c4b1579c513152895cfea1b7fc67a0b871c816e9`; downstream rebind của P7C.7C.1/P7C.7C.2 đã repository-freeze tại `c7c3e9007b82e3c6f50258e1e9afeee3b2360fde`, và P7C.7C.2A-R đã repository-freeze tại `0cc3920833327486407f3a51755d56c43a950590`. P7C.7B.1 là historical `VALIDATED_PRE_SPLIT_AUTHORITY_TASK_PLAN` và bị từ chối bởi current paths. P7C.7C.2A-M0 pre-materialization gate đang under review: gate chỉ kiểm tra provenance, exact designated environment, checksum byte của sáu dataset, zero-compute task-plan identity, topology dự kiến và output target create-only. Canonical P3C membership vẫn chưa materialize, membership evidence chưa tồn tại và real dataset chưa được parse/load; safe membership-only materializer, real-data adapter và separate P3C inner-validation scoring boundary vẫn pending, P7C.7C.3 blocked. Không có real-data model execution, scientific result, authorization hoặc submission trong milestone này.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority/task-plan v2, downstream rebind và P7C.7C.2A-R vẫn repository-frozen. P7C.7C.2A-M0 đã repository-freeze tại `426b01347e1749ab98caa455446f36f0d6a95aed` và real designated-Linux preflight trả về `READY`; READY không phải materialization hoặc scientific authorization. P7C.7C.2A-M1 membership-only materializer và read-only validator đang under engineering review, chỉ được synthetic validation. Canonical P3C membership vẫn chưa materialize, membership evidence chưa tồn tại và real dataset chưa được parse/load; designated-environment materialization, real-data adapter và separate P3C inner-validation scoring boundary vẫn pending, P7C.7C.3 blocked. Không có real-data model execution, scientific result, authorization hoặc submission trong milestone này.
 
 ## P7C.7B.2 split authority
 
@@ -9,7 +9,7 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 - Outer protocol là repeated stratified 2-fold với repeats 10/10/5/10/5/5, root seed 42 và `shuffle = true`; inner protocol là stratified 5-fold với `shuffle = true` trên outer-train positions.
 - `P7_CANONICAL_SPLIT_SEED_V1` và `P7_CANONICAL_STRATIFIED_ROUND_ROBIN_V1` freeze exact seed/hash/RNG/allocation/member-order semantics; synthetic CPython 3.11 shuffle conformance vectors are part of that scientific authority. CPython 3.11.15 plus pandas/xlrd versions are separately locked designated Linux materialization provenance, not scientific identity; PyYAML is validation tooling provenance.
 - Refrozen plan giữ 90 outer partitions, 54,000 inner logical fits, 270 deferred outer slots và 0 executable outer refits. Tất cả logical-fit ID đổi do new authority binding; candidate/model fields và training seed bundles không đổi.
-- Milestone này explicitly không load dataset rows và không tạo outer/inner membership arrays.
+- M1 implementation có production path để future materialization load exact rows và tạo outer/inner positional membership, nhưng milestone hiện tại chỉ chạy synthetic fixtures; canonical rows chưa được load và canonical membership chưa được tạo.
 
 ## Replication core
 
@@ -36,9 +36,9 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là Linux validation cho receipt gate P7C.7C.2A-M0. M0 phải trả về READY trên designated environment và được human review; READY không phải materialization acceptance hoặc execution authorization.
-- Repository hiện chưa có safe canonical membership-only materializer. Stage 3 được ghi rõ NOT YET AUTHORIZED / DO NOT RUN; không dùng `scripts/create_nested_cv_artifact.py` vì script đó gọi preprocessing-validation.
-- P7C.7C.2A-M0 tests dùng synthetic fixture-controlled bytes và zero-compute task-plan regeneration; không parse real dataset, không tạo membership, và không tạo publishable/scientific result. Separate P3C inner-validation scoring boundary và real-data adapter vẫn là prerequisites riêng.
+- Bước kế tiếp là independent Linux engineering validation cho P7C.7C.2A-M1 và operator review. M0 đã trả về READY, nhưng READY không phải materialization acceptance hoặc execution authorization.
+- Repository có M1 create-only membership-only materializer và read-only validator; canonical Stage 3 vẫn NOT AUTHORIZED / DO NOT RUN. Không dùng `scripts/create_nested_cv_artifact.py` vì script đó gọi preprocessing-validation và có failure-cleanup semantics không phù hợp.
+- M1 tests dùng synthetic targets/datasets và full frozen task-plan replay; không parse canonical dataset, không tạo canonical membership, và không tạo publishable/scientific result. Separate P3C inner-validation scoring boundary và real-data adapter vẫn là prerequisites riêng.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 

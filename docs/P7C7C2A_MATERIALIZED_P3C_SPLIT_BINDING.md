@@ -90,6 +90,14 @@ validates the evidence as persisted positional membership, then checks its
 source file/checksum, protocol shape, and artifact seeds against the loaded
 frozen authority.
 
+M1 retains the legacy P3C `status=completed`,
+`result_scope=preprocessing_validation`, `publishable=false`, and
+`preprocessing` block because this closed reader requires them. For M1,
+`completed` means only that the compatibility envelope is complete. The
+top-level M1 compatibility declaration states explicitly and fail-closed that
+preprocessing validation, preprocessing, and model scientific execution were
+not performed.
+
 Membership arrays must be sorted, unique, zero-based integer positions.
 Outer train/test must be disjoint complete complements; inner train/validation
 must be disjoint complete complements of outer train. Every repeat covers all
@@ -135,6 +143,8 @@ membership evidence. None of these commands loads canonical dataset rows,
 generates memberships, executes a model, submits work, or authorizes canonical
 execution.
 
-The repository still has no safe canonical six-dataset membership-only
-materializer. See `docs/P7C7C2A_M0_PREMATERIALIZATION_RUNBOOK.md`; its Stage 3
-is explicitly NOT YET AUTHORIZED / DO NOT RUN.
+P7C.7C.2A-M1 now supplies the safe six-dataset membership-only materializer
+and read-only validator described in
+`docs/P7C7C2A_M1_CANONICAL_MEMBERSHIP_MATERIALIZER.md`. They remain under
+engineering review, and the canonical Stage 3 run is still explicitly
+unauthorized. No canonical membership evidence exists.

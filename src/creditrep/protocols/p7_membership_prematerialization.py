@@ -95,6 +95,10 @@ def observe_repository_provenance(repo_root: Path) -> dict[str, Any]:
 
     head = _git_value(repo_root, "rev-parse", "HEAD")
     branch = _git_value(repo_root, "branch", "--show-current")
+    status = _run_git(repo_root, "status", "--porcelain")
+    if status.returncode:
+        message = status.stderr.strip() or status.stdout.strip() or "git status failed"
+        raise P7MembershipPrematerializationError(message)
     frozen = FROZEN_P7C7B2_TASK_PLAN_BINDING
     required_commits = {
         "p7c7b2_split_task_plan": frozen["frozen_task_plan_commit"],
@@ -131,6 +135,9 @@ def observe_repository_provenance(repo_root: Path) -> dict[str, Any]:
     )
     return {
         "valid": immutable_provenance_valid,
+        "git_available": True,
+        "git_dirty": bool(status.stdout.strip()),
+        "git_dirty_policy": "git_status_porcelain_honors_repository_ignore_rules",
         "expected_branch": EXPECTED_BRANCH,
         "observed_branch": branch,
         "branch_matches_expected": branch == EXPECTED_BRANCH,
