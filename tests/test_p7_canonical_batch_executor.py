@@ -162,6 +162,13 @@ def test_shard_plan_schema_bindings_and_no_operational_contamination(shard_plan)
         "executable_outer_refits": 0,
     }
     assert shard_plan["task_plan_binding"] == frozen_p7c7b2_task_plan_binding()
+    assert shard_plan["single_inner_runner"] == {
+        "runner_id": "creditrep-p7-canonical-single-inner-runner",
+        "runner_version": 2,
+        "result_schema_version": 2,
+        "runner_baseline_commit": batch.SINGLE_INNER_RUNNER_BASELINE_COMMIT,
+        "implementation_status": "P7C.7C.3A_IMPLEMENTATION_UNDER_REVIEW",
+    }
     serialized = canonical_json(shard_plan)
     assert all(
         forbidden not in serialized
@@ -328,6 +335,10 @@ def test_fresh_retry_result_matches_independent_fresh_single_inner_result(batch_
         / "result.json"
     )
     assert retry_result["execution_class"] == "SYNTHETIC_VALIDATION"
+    assert retry_result["schema_version"] == 2
+    assert retry_result["publishable"] is False
+    assert retry_result["data_roles"]["membership_source"] == "synthetic_validation"
+    assert retry_result["candidate_scoring"]["metric"]["metric_id"] == "roc_auc"
 
 
 def test_batch_reentry_and_attempt_reuse_are_rejected(

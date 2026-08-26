@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 import json
 from pathlib import Path
 
@@ -46,9 +47,15 @@ def validated_task(frozen_task_record):
 
 
 @pytest.fixture(scope="module")
-def synthetic_result(validated_task):
+def synthetic_membership(validated_task):
+    fixture = runner.build_synthetic_fixture()
+    return runner.build_synthetic_inner_membership(validated_task.record, fixture)
+
+
+@pytest.fixture(scope="module")
+def synthetic_result(validated_task, synthetic_membership):
     return runner.execute_synthetic_inner_logical_fit(
-        validated_task, runner.build_synthetic_fixture()
+        validated_task, runner.build_synthetic_fixture(), synthetic_membership
     )
 
 
@@ -63,6 +70,28 @@ def _tamper_history_flag(result: dict) -> None:
     result["validation_history"]["history_digest"] = sha256_canonical(
         result["validation_history"]["records"]
     )
+
+
+def _refresh_scoring_evidence(result: dict) -> None:
+    scoring = result["candidate_scoring"]
+    records = scoring["prediction_records"]
+    scoring["metric"] = runner.compute_roc_auc(
+        [record["y_true"] for record in records],
+        [record["probability_class_1"] for record in records],
+    ).to_dict()
+    scoring["scoring_target_digest"] = runner._scoring_target_digest(records)
+    scoring["scoring_probability_digest"] = runner._scoring_probability_digest(records)
+
+
+def _forge_history_consistently(result: dict) -> None:
+    history = result["validation_history"]["records"]
+    for record in history:
+        record["validation_loss"] += 1.0
+    result["validation_history"]["history_digest"] = sha256_canonical(history)
+    minimum = min(record["validation_loss"] for record in history)
+    result["validation_history"]["minimum_validation_loss"] = minimum
+    result["best_validation_loss"] = minimum
+    result["restored_validation_loss"] = minimum
 
 
 def test_task_validation_consumes_exact_frozen_identity_and_four_seeds(
@@ -194,28 +223,292 @@ def test_holdout_stream_is_common_across_candidates_and_never_uses_outer_data(
         == frozen_task_record["scientific_seed_bundle"]["early_stopping_holdout"]
     )
     seed = frozen_task_record["scientific_seed_bundle"]["early_stopping_holdout"]
-    first = create_early_stopping_split(partition.row_ids, partition.target, seed=seed)
-    second = create_early_stopping_split(partition.row_ids, partition.target, seed=seed)
+    membership = runner.build_synthetic_inner_membership(frozen_task_record, partition)
+    source = membership.inner_train_indices
+    first = create_early_stopping_split(
+        source, partition.target.loc[list(source)], seed=seed
+    )
+    second = create_early_stopping_split(
+        source, partition.target.loc[list(source)], seed=seed
+    )
     assert first == second
     assert set(first.train_indices).isdisjoint(first.validation_indices)
-    assert set(first.train_indices) | set(first.validation_indices) == set(partition.row_ids)
+    assert set(first.train_indices) | set(first.validation_indices) == set(source)
     assert not hasattr(partition, "outer_validation")
 
 
 def test_preprocessing_fits_only_gradient_subset(validated_task):
     fixture = runner.build_synthetic_fixture()
-    train, train_y, valid, valid_y, split, metadata = runner._preprocess_synthetic_partition(
-        validated_task.record, fixture, repo_root=None
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    train, train_y, valid, valid_y, scoring, scoring_y, split, metadata = (
+        runner._preprocess_synthetic_partition(
+            validated_task.record, fixture, membership, repo_root=None
+        )
     )
     assert metadata["fitted_row_count"] == len(split.train_indices) == len(train_y)
     assert len(valid_y) == len(split.validation_indices)
-    assert train.shape[1] == valid.shape[1]
-    assert len(split.train_indices) + len(split.validation_indices) == len(fixture.row_ids)
+    assert tuple(scoring_y.index) == membership.inner_validation_indices
+    assert train.shape[1] == valid.shape[1] == scoring.shape[1]
+    assert len(split.train_indices) + len(split.validation_indices) == len(
+        membership.inner_train_indices
+    )
+
+
+def test_early_stopping_source_equals_exact_inner_train_membership(
+    validated_task, monkeypatch
+):
+    fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    observed = {}
+    original = runner.create_early_stopping_split
+
+    def spy(indices, y, *, seed, validation_fraction=0.2):
+        observed["indices"] = tuple(indices)
+        observed["target_indices"] = tuple(y.index)
+        return original(
+            indices, y, seed=seed, validation_fraction=validation_fraction
+        )
+
+    monkeypatch.setattr(runner, "create_early_stopping_split", spy)
+    runner._preprocess_synthetic_partition(
+        validated_task.record, fixture, membership, repo_root=None
+    )
+    assert observed == {
+        "indices": membership.inner_train_indices,
+        "target_indices": membership.inner_train_indices,
+    }
+
+
+def test_scoring_membership_equals_exact_persisted_inner_validation(
+    synthetic_membership, synthetic_result
+):
+    records = synthetic_result["candidate_scoring"]["prediction_records"]
+    assert tuple(record["row_id"] for record in records) == (
+        synthetic_membership.inner_validation_indices
+    )
+    assert synthetic_result["data_roles"]["inner_validation"] == {
+        "count": synthetic_membership.inner_validation_count,
+        "digest": synthetic_membership.inner_validation_digest,
+    }
+
+
+def test_scoring_rows_never_enter_gradient_training(validated_task):
+    fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    *_, split, _ = runner._preprocess_synthetic_partition(
+        validated_task.record, fixture, membership, repo_root=None
+    )
+    assert set(membership.inner_validation_indices).isdisjoint(split.train_indices)
+
+
+def test_scoring_rows_never_enter_early_stopping_holdout(validated_task):
+    fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    *_, split, _ = runner._preprocess_synthetic_partition(
+        validated_task.record, fixture, membership, repo_root=None
+    )
+    assert set(membership.inner_validation_indices).isdisjoint(
+        split.validation_indices
+    )
+
+
+def test_preprocessing_fits_gradient_and_only_transforms_scoring_rows(
+    validated_task, monkeypatch
+):
+    fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    original = runner.ProtocolAPreprocessingPipeline
+    events = []
+
+    class SpyPipeline:
+        def __init__(self, *args, **kwargs):
+            self.pipeline = original(*args, **kwargs)
+
+        def fit(self, features, target):
+            events.append(("fit", tuple(features.index), tuple(target.index)))
+            self.pipeline.fit(features, target)
+            return self
+
+        def transform(self, features):
+            events.append(("transform", tuple(features.index)))
+            return self.pipeline.transform(features)
+
+        def get_metadata(self):
+            return self.pipeline.get_metadata()
+
+    monkeypatch.setattr(runner, "ProtocolAPreprocessingPipeline", SpyPipeline)
+    *_, split, _ = runner._preprocess_synthetic_partition(
+        validated_task.record, fixture, membership, repo_root=None
+    )
+    assert events == [
+        ("fit", split.train_indices, split.train_indices),
+        ("transform", split.train_indices),
+        ("transform", split.validation_indices),
+        ("transform", membership.inner_validation_indices),
+    ]
+
+
+def test_candidate_scoring_uses_restored_model_and_inner_validation_targets(
+    synthetic_membership, synthetic_result
+):
+    fixture = runner.build_synthetic_fixture()
+    scoring = synthetic_result["candidate_scoring"]
+    assert [record["y_true"] for record in scoring["prediction_records"]] == [
+        int(fixture.target.loc[index])
+        for index in synthetic_membership.inner_validation_indices
+    ]
+    assert scoring["restored_model_state_digest"] == synthetic_result[
+        "model_state_digest"
+    ]
+
+
+def test_candidate_score_is_typed_roc_auc_not_early_stopping_bce(synthetic_result):
+    scoring = synthetic_result["candidate_scoring"]
+    metric = scoring["metric"]
+    assert scoring["purpose"] == "candidate_selection"
+    assert metric["metric_id"] == "roc_auc"
+    assert metric["metric_version"] == "1.0"
+    assert metric["direction"] == "maximize"
+    assert synthetic_result["early_stopping"]["quantity"] == (
+        "binary_cross_entropy_validation_loss"
+    )
+    assert "validation_loss" not in scoring
+
+
+def test_scoring_does_not_change_model_state_digest(synthetic_result):
+    scoring = synthetic_result["candidate_scoring"]
+    assert scoring["restored_model_state_digest"] == scoring[
+        "post_scoring_model_state_digest"
+    ] == synthetic_result["model_state_digest"]
+
+
+def test_missing_scoring_membership_fails_before_model_construction(
+    validated_task, monkeypatch
+):
+    fixture = runner.build_synthetic_fixture()
+    monkeypatch.setattr(
+        runner,
+        "ProtocolAPreprocessingPipeline",
+        lambda *args, **kwargs: pytest.fail("preprocessing must not be constructed"),
+    )
+    monkeypatch.setattr(
+        runner,
+        "build_canonical_initialized_model",
+        lambda *args, **kwargs: pytest.fail("model must not be constructed"),
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match="SyntheticInnerMembership"):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, None)
+
+
+@pytest.mark.parametrize(
+    ("field", "indices", "message"),
+    [
+        ("inner_train_indices", (0, 0, *range(1, 32)), "duplicate"),
+        ("inner_validation_indices", (32, 32, *range(33, 40)), "duplicate"),
+        ("inner_train_indices", (-1, *range(1, 32)), "out-of-range"),
+        ("inner_validation_indices", (32, 33, 34, 35, 36, 37, 38, 40), "out-of-range"),
+    ],
+)
+def test_duplicate_or_out_of_range_membership_fails_before_model_construction(
+    validated_task, synthetic_membership, monkeypatch, field, indices, message
+):
+    fixture = runner.build_synthetic_fixture()
+    changed = replace(synthetic_membership, **{field: indices})
+    monkeypatch.setattr(
+        runner,
+        "ProtocolAPreprocessingPipeline",
+        lambda *args, **kwargs: pytest.fail("preprocessing must not be constructed"),
+    )
+    monkeypatch.setattr(
+        runner,
+        "build_canonical_initialized_model",
+        lambda *args, **kwargs: pytest.fail("model must not be constructed"),
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match=message):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, changed)
+
+
+def test_mutated_validation_membership_fails_digest_binding(
+    validated_task, synthetic_membership
+):
+    fixture = runner.build_synthetic_fixture()
+    changed = replace(
+        synthetic_membership,
+        inner_validation_indices=(33, 32, *synthetic_membership.inner_validation_indices[2:]),
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match="digest"):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, changed)
+
+
+def test_swapped_train_validation_roles_fail(validated_task, synthetic_membership):
+    fixture = runner.build_synthetic_fixture()
+    changed = replace(
+        synthetic_membership,
+        inner_train_indices=synthetic_membership.inner_validation_indices,
+        inner_validation_indices=synthetic_membership.inner_train_indices,
+        inner_train_count=synthetic_membership.inner_validation_count,
+        inner_validation_count=synthetic_membership.inner_train_count,
+        inner_train_digest=synthetic_membership.inner_validation_digest,
+        inner_validation_digest=synthetic_membership.inner_train_digest,
+    )
+    with pytest.raises(runner.InvalidInnerInputError):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, changed)
+
+
+def test_overlapping_train_validation_memberships_fail(
+    validated_task, synthetic_membership
+):
+    fixture = runner.build_synthetic_fixture()
+    changed = replace(
+        synthetic_membership,
+        inner_validation_indices=(
+            synthetic_membership.inner_train_indices[0],
+            *synthetic_membership.inner_validation_indices[1:],
+        ),
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match="overlap"):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, changed)
+
+
+def test_stale_wrong_coordinate_membership_fails(
+    validated_task, synthetic_membership
+):
+    fixture = runner.build_synthetic_fixture()
+    changed = replace(
+        synthetic_membership,
+        split_identity="stale-or-wrong-inner-split",
+    )
+    with pytest.raises(runner.InvalidInnerInputError, match="stale or wrong"):
+        runner.execute_synthetic_inner_logical_fit(validated_task, fixture, changed)
+
+
+def test_incomplete_gradient_holdout_partition_fails(validated_task, monkeypatch):
+    fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    seed = validated_task.record["scientific_seed_bundle"]["early_stopping_holdout"]
+
+    def incomplete(*args, **kwargs):
+        return runner.EarlyStoppingSplit(
+            train_indices=membership.inner_train_indices[2:],
+            validation_indices=(membership.inner_train_indices[0],),
+            seed=seed,
+            split_hash="0" * 64,
+        )
+
+    monkeypatch.setattr(runner, "create_early_stopping_split", incomplete)
+    with pytest.raises(
+        runner.DeterministicScientificFailure, match="do not partition"
+    ):
+        runner._preprocess_synthetic_partition(
+            validated_task.record, fixture, membership, repo_root=None
+        )
 
 
 def test_synthetic_result_proves_early_stopping_best_epoch_and_restoration(
     synthetic_result,
 ):
+    assert synthetic_result["schema_version"] == runner.RESULT_SCHEMA_VERSION == 2
+    assert synthetic_result["publishable"] is False
     binding = synthetic_result["task_bindings"]
     assert binding["frozen_task_plan_commit"] == runner.FROZEN_TASK_PLAN_COMMIT
     assert binding["frozen_task_plan_schema_version"] == 2
@@ -239,9 +532,11 @@ def test_synthetic_result_proves_early_stopping_best_epoch_and_restoration(
     assert early["union_matches_source"] is True
 
 
-def test_same_runtime_repeat_is_byte_identical(validated_task, synthetic_result):
+def test_same_runtime_repeat_is_byte_identical(
+    validated_task, synthetic_membership, synthetic_result
+):
     repeated = runner.execute_synthetic_inner_logical_fit(
-        validated_task, runner.build_synthetic_fixture()
+        validated_task, runner.build_synthetic_fixture(), synthetic_membership
     )
     assert repeated == synthetic_result
     assert repeated["integrity"] == synthetic_result["integrity"]
@@ -250,14 +545,17 @@ def test_same_runtime_repeat_is_byte_identical(validated_task, synthetic_result)
     assert repeated["early_stopping"]["best_epoch_number_1_based"] == (
         synthetic_result["early_stopping"]["best_epoch_number_1_based"]
     )
+    assert repeated["data_roles"] == synthetic_result["data_roles"]
+    assert repeated["candidate_scoring"] == synthetic_result["candidate_scoring"]
 
 
 def test_stochastic_model_stream_changes_dropout_training_outcome(
     validated_task,
 ):
     fixture = runner.build_synthetic_fixture()
-    train, train_y, valid, valid_y, _, _ = runner._preprocess_synthetic_partition(
-        validated_task.record, fixture, repo_root=None
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
+    train, train_y, valid, valid_y, _, _, _, _ = runner._preprocess_synthetic_partition(
+        validated_task.record, fixture, membership, repo_root=None
     )
     baseline = runner._train_canonical_inner(
         validated_task.record, train, train_y, valid, valid_y
@@ -273,20 +571,30 @@ def test_execution_requires_typed_synthetic_context_and_rejects_overrides(
     validated_task,
 ):
     fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
     with pytest.raises(runner.InvalidInnerInputError, match="ValidatedInnerTask"):
-        runner.execute_synthetic_inner_logical_fit(validated_task.record, fixture)
+        runner.execute_synthetic_inner_logical_fit(
+            validated_task.record, fixture, membership
+        )
     with pytest.raises(runner.InvalidInnerInputError, match="training overrides"):
         runner.execute_synthetic_inner_logical_fit(
-            validated_task, fixture, training_overrides={"optimizer": "Adam"}
+            validated_task,
+            fixture,
+            membership,
+            training_overrides={"optimizer": "Adam"},
         )
     with pytest.raises(runner.InvalidInnerInputError, match="architecture"):
         runner.execute_synthetic_inner_logical_fit(
-            validated_task, fixture, architecture_overrides={"outputs": 2}
+            validated_task,
+            fixture,
+            membership,
+            architecture_overrides={"outputs": 2},
         )
 
 
 def test_malformed_synthetic_partitions_fail_closed(validated_task):
     fixture = runner.build_synthetic_fixture()
+    membership = runner.build_synthetic_inner_membership(validated_task.record, fixture)
     one_class = runner.SyntheticPartition(
         execution_class=fixture.execution_class,
         fixture_id=fixture.fixture_id,
@@ -297,15 +605,21 @@ def test_malformed_synthetic_partitions_fail_closed(validated_task):
         categorical_features=fixture.categorical_features,
     )
     with pytest.raises(runner.InvalidInnerInputError, match="both binary classes"):
-        runner.execute_synthetic_inner_logical_fit(validated_task, one_class)
+        runner.execute_synthetic_inner_logical_fit(
+            validated_task, one_class, membership
+        )
     nonfinite = deepcopy(fixture)
     nonfinite.features.loc[0, "numeric_1"] = float("nan")
     with pytest.raises(runner.InvalidInnerInputError, match="non-finite"):
-        runner.execute_synthetic_inner_logical_fit(validated_task, nonfinite)
+        runner.execute_synthetic_inner_logical_fit(
+            validated_task, nonfinite, membership
+        )
     relabeled = deepcopy(fixture)
     relabeled.features.loc[0, "numeric_1"] += 1
     with pytest.raises(runner.InvalidInnerInputError, match="exact approved"):
-        runner.execute_synthetic_inner_logical_fit(validated_task, relabeled)
+        runner.execute_synthetic_inner_logical_fit(
+            validated_task, relabeled, membership
+        )
 
 
 @pytest.mark.parametrize(
@@ -316,6 +630,11 @@ def test_malformed_synthetic_partitions_fail_closed(validated_task):
         lambda result: result["training_policy"].update(batch_size=64),
         lambda result: result["optimizer_runtime"].update(scheduler="cosine"),
         lambda result: result["model_architecture"].update(output_dimension=2),
+        lambda result: result["data_roles"]["scoring"].update(digest="0" * 64),
+        lambda result: result["early_stopping"].update(quantity="roc_auc"),
+        lambda result: result["candidate_scoring"].update(
+            membership_role="early_stopping_holdout"
+        ),
         _tamper_history_flag,
         lambda result: result.update(unknown_field=True),
     ],
@@ -332,6 +651,56 @@ def test_result_integrity_lock_rejects_unresigned_tampering(synthetic_result):
     changed["best_validation_loss"] += 0.01
     with pytest.raises(runner.InvalidInnerInputError):
         runner.validate_inner_result(changed)
+
+
+def test_scoring_result_semantic_tampering_fails_even_when_resigned(
+    synthetic_result,
+):
+    changed = deepcopy(synthetic_result)
+    changed["candidate_scoring"]["metric"]["value"] += 0.01
+    with pytest.raises(runner.InvalidInnerInputError, match="ROC-AUC"):
+        runner.validate_inner_result(_resign(changed))
+
+
+def test_resigned_scoring_probability_forgery_fails_authoritative_reconstruction(
+    synthetic_result,
+):
+    changed = deepcopy(synthetic_result)
+    for record in changed["candidate_scoring"]["prediction_records"]:
+        record["probability_class_1"] = 0.5
+    _refresh_scoring_evidence(changed)
+    with pytest.raises(runner.InvalidInnerInputError, match="authoritative"):
+        runner.validate_inner_result(_resign(changed))
+
+
+def test_resigned_validation_history_forgery_fails_authoritative_reconstruction(
+    synthetic_result,
+):
+    changed = deepcopy(synthetic_result)
+    _forge_history_consistently(changed)
+    with pytest.raises(runner.InvalidInnerInputError, match="authoritative"):
+        runner.validate_inner_result(_resign(changed))
+
+
+def test_resigned_model_digest_forgery_fails_authoritative_reconstruction(
+    synthetic_result,
+):
+    changed = deepcopy(synthetic_result)
+    forged_digest = "0" * 64
+    changed["model_state_digest"] = forged_digest
+    changed["candidate_scoring"]["restored_model_state_digest"] = forged_digest
+    changed["candidate_scoring"]["post_scoring_model_state_digest"] = forged_digest
+    with pytest.raises(runner.InvalidInnerInputError, match="authoritative"):
+        runner.validate_inner_result(_resign(changed))
+
+
+def test_resigned_scoring_target_or_order_forgery_fails(synthetic_result):
+    changed = deepcopy(synthetic_result)
+    records = changed["candidate_scoring"]["prediction_records"]
+    records.reverse()
+    _refresh_scoring_evidence(changed)
+    with pytest.raises(runner.InvalidInnerInputError):
+        runner.validate_inner_result(_resign(changed))
 
 
 def test_result_files_are_canonical_immutable_and_cwd_independent(

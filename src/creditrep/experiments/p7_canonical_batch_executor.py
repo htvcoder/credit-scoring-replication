@@ -22,9 +22,11 @@ from creditrep.config.loader import canonical_json, sha256_canonical
 from creditrep.experiments.p7_canonical_inner_runner import (
     CanonicalInnerRunnerError,
     EXECUTION_CLASS,
+    RESULT_SCHEMA_VERSION,
     RUNNER_ID,
     RUNNER_VERSION,
     SYNTHETIC_FIXTURE_ID,
+    build_synthetic_inner_membership,
     build_synthetic_fixture,
     execute_synthetic_inner_logical_fit,
     frozen_plan_validation_record,
@@ -40,8 +42,8 @@ from creditrep.protocols.p7_canonical_task_plan import (
 
 
 BATCH_EXECUTOR_ID = "creditrep-p7-canonical-synthetic-batch-executor"
-BATCH_EXECUTOR_VERSION = 1
-SINGLE_INNER_RUNNER_COMMIT = "d0dea52b96f88c720b1d54fb8230d9b3d15320b0"
+BATCH_EXECUTOR_VERSION = 2
+SINGLE_INNER_RUNNER_BASELINE_COMMIT = "d0dea52b96f88c720b1d54fb8230d9b3d15320b0"
 SCIENTIFIC_CONTRACT_DIGEST = (
     "dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c"
 )
@@ -288,7 +290,9 @@ def _runner_binding() -> dict[str, Any]:
     return {
         "runner_id": RUNNER_ID,
         "runner_version": RUNNER_VERSION,
-        "runner_commit": SINGLE_INNER_RUNNER_COMMIT,
+        "result_schema_version": RESULT_SCHEMA_VERSION,
+        "runner_baseline_commit": SINGLE_INNER_RUNNER_BASELINE_COMMIT,
+        "implementation_status": "P7C.7C.3A_IMPLEMENTATION_UNDER_REVIEW",
     }
 
 
@@ -471,7 +475,7 @@ def _attempt_id(manifest_digest: str, logical_fit_id: str, attempt_number: int) 
             "logical_fit_id": logical_fit_id,
             "attempt_number": attempt_number,
             "execution_class": EXECUTION_CLASS,
-            "single_inner_runner_commit": SINGLE_INNER_RUNNER_COMMIT,
+            "single_inner_runner_binding": _runner_binding(),
         }
     )
 
@@ -692,8 +696,11 @@ def run_synthetic_batch(
                 error_digest = error["error_digest"]
             else:
                 try:
+                    membership = build_synthetic_inner_membership(
+                        validated_task.record, fixture
+                    )
                     result = execute_synthetic_inner_logical_fit(
-                        validated_task, fixture, repo_root=repo_root
+                        validated_task, fixture, membership, repo_root=repo_root
                     )
                     evidence_name = "result.json"
                     write_inner_result(result, attempt_dir / evidence_name, repo_root=repo_root)
