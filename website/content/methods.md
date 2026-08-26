@@ -1,6 +1,6 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority/task-plan v2, downstream rebind, P7C.7C.2A-R và M0 vẫn repository-frozen; P7C.7C.2A-M1 repository-freeze tại `3227861d6f58fb23d090e98f71b71bff8b38bb6b`. Dưới explicit membership-only authorization, canonical P3C membership của sáu dataset đã materialized và validated; binding manifest đã generated, validated và binding-accepted. Real dataset rows chỉ được parse để tạo membership. Không có preprocessing, model training/scientific execution, prediction, metric, executable outer refit, scientific result hoặc canonical scientific authorization. P7C.7C.3A — Separate Inner-Validation Scoring Boundary là milestone kỹ thuật tiếp theo và P7C.7C.3 vẫn blocked.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7C.3A — Separate Inner-Validation Scoring Boundary đã repository-freeze tại `28108ac4221b9ece1efb868d5b5b880181278c3e`, independently audited và Windows/Linux certified. P7C.7C.3B0 real-data adapter contract/readiness đã contract-freeze tại `ec8d6d078b6d0ac7c19554d9be7447cbd88ba963`, Linux certified với verdict `READY_FOR_3B_IMPLEMENTATION`. P7C.7C.3B là milestone kỹ thuật tiếp theo; P7C.7C.3 vẫn blocked. Membership evidence acceptance không authorize scientific execution; không có preprocessing, model training/scientific execution, prediction, metric, executable outer refit hoặc scientific result.
 
 ## P7C.7B.2 split authority
 
@@ -36,9 +36,9 @@ Website hiện mô tả phương pháp ở mức kế hoạch, scientific contra
 
 ## Bước tiếp theo
 
-- Bước kế tiếp là P7C.7C.3A — Separate Inner-Validation Scoring Boundary; boundary phải giữ `gradient-training subset != early-stopping holdout != inner-validation scoring set`.
+- P7C.7C.3A boundary đã repository-frozen, và P7C.7C.3B0 contract/readiness đã contract-frozen. Bước kế tiếp là P7C.7C.3B real-data adapter implementation.
 - Canonical membership evidence đã materialized, post-validated và binding-accepted. Đây là non-publishable membership infrastructure evidence, không phải preprocessing-validation hoặc scientific result, và không authorize canonical model execution.
-- Real-data model adapter, production/batch execution validation, execution planning/RC refreeze và explicit canonical scientific execution authorization vẫn là prerequisites riêng.
+- Production/batch execution validation, execution planning/RC refreeze và explicit canonical scientific execution authorization vẫn là prerequisites riêng; outer refits remain non-executable.
 - Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
 - Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 

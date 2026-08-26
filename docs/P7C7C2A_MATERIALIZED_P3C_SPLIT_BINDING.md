@@ -32,10 +32,13 @@ canonical_scientific_execution_authorized = false
 No generated evidence is checked into the repository. The canonical artifacts
 remain at designated training-server control/evidence locations under
 `/secure/p7c7c2a-m2-20260826-01`; these are not repository-portable source
-paths. P7C.7C.3 remains blocked. P7C.7C.3A — Separate Inner-Validation Scoring
-Boundary is the next engineering milestone; a real-data model adapter,
-production/batch execution validation, execution planning/RC refreeze, and
-explicit scientific execution authorization remain pending.
+paths. At the time of this M2 binding-acceptance record, P7C.7C.3 remained
+blocked and P7C.7C.3A was the next engineering milestone. That historical
+status snapshot is superseded by `website/content/progress.yaml`: 3A is
+repository-frozen, 3B0 is contract-frozen, and 3B is the next engineering
+milestone. The real-data adapter, production/batch execution validation,
+execution planning/RC refreeze, and explicit scientific execution authorization
+remain pending.
 
 ## Accepted M2 binding evidence
 

@@ -4,8 +4,8 @@ project:
   current_phase: 7
   next_phase: 7
   updated_at: "2026-08-26"
-  current_phase7_boundary: "P7C.7B.2 split authority/task-plan v2, the downstream provenance rebind, P7C.7C.2A-R, P7C.7C.2A-M0, and P7C.7C.2A-M1 are repository-frozen; M1 is frozen at 3227861d6f58fb23d090e98f71b71bff8b38bb6b. Under explicit membership-only authorization, canonical six-dataset membership evidence was materialized and validated, and its split-binding manifest was generated, validated, and binding-accepted at the designated training-server evidence location /secure/p7c7c2a-m2-20260826-01. Real dataset rows were parsed for membership derivation only. No preprocessing, model training/scientific execution, prediction, or metric generation occurred. Outer refits remain non-executable, canonical scientific execution remains unauthorized, and Phase 7 remains in progress. P7C.7C.3A — Separate Inner-Validation Scoring Boundary is the next engineering milestone and P7C.7C.3 remains blocked on that boundary, a real-data model adapter, production/batch execution validation, execution planning/RC refreeze, and explicit canonical scientific execution authorization."
-  current_status_summary: "Phase 7 remains in progress; scientific execution has not started and canonical execution remains pending/NO-GO and unauthorized. P7C.7C.2A-M0 and M1 are repository-frozen, with M1 frozen at 3227861d6f58fb23d090e98f71b71bff8b38bb6b. Canonical membership evidence is materialized, validated, and binding-accepted under membership-only authorization at a designated training-server evidence location; real dataset rows were parsed for membership derivation only. No preprocessing, model training/scientific execution, predictions, metrics, or executable outer refits exist. P7C.7C.3A — Separate Inner-Validation Scoring Boundary is the next engineering milestone; the real-data model adapter, production/batch execution validation, execution planning/RC refreeze, and explicit canonical scientific execution authorization also remain blocking."
+  current_phase7_boundary: "P7C.7C.3A is repository-frozen at 28108ac4221b9ece1efb868d5b5b880181278c3e (Windows/Linux certified); P7C.7C.3B0 is contract-frozen at ec8d6d078b6d0ac7c19554d9be7447cbd88ba963 (Linux certified; READY_FOR_3B_IMPLEMENTATION). P7C.7C.3B real-data adapter implementation is next. Phase 7 remains in progress; accepted membership evidence remains non-publishable, outer refits remain non-executable, and canonical scientific execution has not started or been authorized."
+  current_status_summary: "Phase 7 remains in progress. P7C.7C.3A is repository-frozen and P7C.7C.3B0 is contract-frozen with READY_FOR_3B_IMPLEMENTATION; P7C.7C.3B is next. Canonical scientific execution has not started and remains NO-GO/unauthorized; outer refits remain non-executable and no scientific results exist."
 status_enum:
   - planned
   - next
@@ -193,7 +193,7 @@ phases:
     numeric_id: 7
     title: "Core replication run"
     status: "in_progress"
-    summary: "P7C.7B.2 authority/task-plan v2, the downstream runner/batch provenance rebind, P7C.7C.2A-R, M0, and M1 are repository-frozen; M1 is frozen at 3227861d6f58fb23d090e98f71b71bff8b38bb6b. Canonical six-dataset membership evidence is materialized, validated, and binding-accepted under membership-only authorization. Real rows were parsed only to derive memberships; no preprocessing, model scientific execution, predictions, metrics, executable outer refits, or canonical scientific authorization exists. P7C.7C.3A is next and P7C.7C.3 remains blocked."
+    summary: "Phase 7 remains in progress. Accepted membership evidence is non-publishable; P7C.7C.3A is repository-frozen, P7C.7C.3B0 is contract-frozen and READY_FOR_3B_IMPLEMENTATION, and P7C.7C.3B is next. No canonical scientific execution, scientific results, or executable outer refits exist."
     tasks:
       - "P7A: khóa protocol/candidate manifest và kiểm tra integrity trước pilot."
       - "P7B: chạy feasibility pilot non-publishable; không dùng predictive performance để quyết định inclusion."
@@ -213,7 +213,7 @@ phases:
         summary: "P7B.1 runner/hardening và P7B.2 CART engineering-feasibility đã completed: run-002 tại Git 989997a9dd8cb792636d99f5e2b243b5775807ed có 60/60 fit, 0 failed, 0 pending, artifact validated. Decision record đã khóa final CART-A grid 12 candidates; runtime/RSS vẫn chỉ là bằng chứng kỹ thuật non-publishable."
       - id: "P7C"
         status: "in_progress"
-        summary: "P7C remains in progress. P7C.7B.2, the downstream rebind, P7C.7C.2A-R, M0, and M1 are repository-frozen; M1 is frozen at 3227861d6f58fb23d090e98f71b71bff8b38bb6b. M2 canonical membership evidence is materialized, validated, and binding-accepted. Scientific execution has not started and remains unauthorized; P7C.7C.3A is next and P7C.7C.3 remains blocked."
+        summary: "P7C remains in progress. P7C.7C.3A is repository-frozen, P7C.7C.3B0 is contract-frozen with READY_FOR_3B_IMPLEMENTATION, and P7C.7C.3B is next. Canonical scientific execution has not started and remains unauthorized; outer refits remain non-executable and P7C.7C.3 remains blocked."
       - id: "P7C.1"
         status: "completed"
         summary: "Protocol inventory, readiness matrix, decision register và validator đã completed; không chạy training hoặc tạo scientific result."
@@ -267,7 +267,7 @@ phases:
         summary: "Historical zero-submit control-plane architecture remains reusable, but its schema-2 plan and VALIDATED_PRE_RUNNER_EXECUTION_RC are not applicable as the future runner plan/RC. Future schemas must bind the independently validated/frozen scientific-contract digest, canonical task-manifest digest and runner identity. No real approval, authorization, submission or scientific workload has occurred."
       - id: "P7C.7"
         status: "in_progress"
-        summary: "Unified readiness remains in progress. M0 and M1 are repository-frozen; M1 is frozen at 3227861d6f58fb23d090e98f71b71bff8b38bb6b. M2 canonical membership evidence is materialized, validated, and binding-accepted, but canonical scientific execution remains unauthorized. P7C.7C.3A separate inner-validation scoring, a real-data model adapter, production/batch execution validation, execution planning/RC refreeze, and explicit scientific execution authorization remain required."
+        summary: "Unified readiness remains in progress. P7C.7C.3A is repository-frozen and P7C.7C.3B0 is contract-frozen with READY_FOR_3B_IMPLEMENTATION. P7C.7C.3B real-data adapter implementation is next; canonical scientific execution remains unauthorized and outer refits remain non-executable."
       - id: "P7C.7A"
         status: "completed"
         summary: "Canonical MLP scientific contract is repository-locked at Git 99f907f0a5a8e22daa848396ea7c34799d4d4ecf and digest dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c. It binds the six approved P0 decisions and accepted P5C tie-break while assigning concrete seed realization to a separately reviewed task-plan freeze; it does not implement or authorize execution."
@@ -332,9 +332,32 @@ phases:
             model_scientific_execution: false
             predictions_or_metrics_generated: false
             canonical_scientific_execution_authorized: false
+      - id: "P7C.7C.3A"
+        status: "completed"
+        summary: "Repository-frozen at 28108ac4221b9ece1efb868d5b5b880181278c3e; independently audited and Windows/Linux certified. Engineering/synthetic boundary only; no scientific execution or results."
+        evidence:
+          closure: "repository_frozen"
+          frozen_commit: "28108ac4221b9ece1efb868d5b5b880181278c3e"
+          merged_on_main: true
+          certifications:
+            windows: "certified"
+            linux: "certified"
+      - id: "P7C.7C.3B0"
+        status: "completed"
+        summary: "Real-data adapter contract/readiness frozen at ec8d6d078b6d0ac7c19554d9be7447cbd88ba963; Linux certified with audit verdict READY_FOR_3B_IMPLEMENTATION. No real-data model fitting or scientific execution occurred."
+        evidence:
+          closure: "contract_frozen"
+          frozen_commit: "ec8d6d078b6d0ac7c19554d9be7447cbd88ba963"
+          merged_on_main: true
+          audit_verdict: "READY_FOR_3B_IMPLEMENTATION"
+          certification:
+            linux: "certified"
+      - id: "P7C.7C.3B"
+        status: "next"
+        summary: "Implement the frozen-contract real-data adapter. Canonical scientific execution remains unauthorized; outer refits remain non-executable."
       - id: "P7C.7C.3"
         status: "blocked"
-        summary: "Blocked. Next engineering milestone: P7C.7C.3A — Separate Inner-Validation Scoring Boundary, preserving gradient-training subset != early-stopping holdout != inner-validation scoring set. Remaining blockers are that boundary, a real-data model adapter, production/batch execution validation, execution planning/RC refreeze, and explicit canonical scientific execution authorization."
+        summary: "Blocked pending P7C.7C.3B real-data adapter implementation, production/batch validation, execution planning/RC refreeze, validated prerequisites before outer refits can become executable, and explicit canonical scientific-execution authorization."
   - id: "Phase 8"
     numeric_id: 8
     title: "Modern reassessment"

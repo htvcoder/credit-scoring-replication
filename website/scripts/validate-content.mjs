@@ -109,8 +109,8 @@ const homepageSummary = progress.project?.current_status_summary;
 if (typeof homepageSummary !== "string" || !homepageSummary.trim()) {
   fail("project.current_status_summary is required for homepage and roadmap status copy.");
 } else {
-  if (!/P7C\.7C\.2A-M0 and M1 are repository-frozen.*3227861d6f58fb23d090e98f71b71bff8b38bb6b.*Canonical membership evidence is materialized, validated, and binding-accepted.*No preprocessing.*scientific execution.*predictions.*metrics.*P7C\.7C\.3A/i.test(homepageSummary)) {
-    fail("Homepage status summary must state the M1 freeze, accepted M2 membership lifecycle, no-scientific-execution boundary, and P7C.7C.3A next milestone.");
+  if (!/P7C\.7C\.3A is repository-frozen.*P7C\.7C\.3B0 is contract-frozen.*READY_FOR_3B_IMPLEMENTATION.*P7C\.7C\.3B is next.*Canonical scientific execution has not started.*NO-GO\/unauthorized.*outer refits remain non-executable.*no scientific results exist/i.test(homepageSummary)) {
+    fail("Homepage status summary must state the 3A/3B0 closure, 3B-next milestone, and unauthorized no-scientific-results boundary.");
   }
 }
 
@@ -126,6 +126,29 @@ if (
   p7c7c2a?.evidence?.control_state?.canonical_scientific_execution_authorized !== false
 ) {
   fail("P7C.7C.2A must retain the accepted M2 evidence boundary and unauthorized scientific-execution state.");
+}
+
+const p7c7c3a = (phase7?.checkpoints || []).find((checkpoint) => checkpoint.id === "P7C.7C.3A");
+const p7c7c3b0 = (phase7?.checkpoints || []).find((checkpoint) => checkpoint.id === "P7C.7C.3B0");
+const p7c7c3b = (phase7?.checkpoints || []).find((checkpoint) => checkpoint.id === "P7C.7C.3B");
+const p7c7c3 = (phase7?.checkpoints || []).find((checkpoint) => checkpoint.id === "P7C.7C.3");
+if (
+  p7c7c3a?.status !== "completed" ||
+  p7c7c3a?.evidence?.closure !== "repository_frozen" ||
+  p7c7c3a?.evidence?.frozen_commit !== "28108ac4221b9ece1efb868d5b5b880181278c3e" ||
+  p7c7c3a?.evidence?.merged_on_main !== true ||
+  p7c7c3a?.evidence?.certifications?.windows !== "certified" ||
+  p7c7c3a?.evidence?.certifications?.linux !== "certified" ||
+  p7c7c3b0?.status !== "completed" ||
+  p7c7c3b0?.evidence?.closure !== "contract_frozen" ||
+  p7c7c3b0?.evidence?.frozen_commit !== "ec8d6d078b6d0ac7c19554d9be7447cbd88ba963" ||
+  p7c7c3b0?.evidence?.merged_on_main !== true ||
+  p7c7c3b0?.evidence?.audit_verdict !== "READY_FOR_3B_IMPLEMENTATION" ||
+  p7c7c3b0?.evidence?.certification?.linux !== "certified" ||
+  p7c7c3b?.status !== "next" ||
+  p7c7c3?.status !== "blocked"
+) {
+  fail("P7C.7C.3 closure must record frozen 3A, frozen READY_FOR_3B_IMPLEMENTATION 3B0, 3B next, and blocked P7C.7C.3.");
 }
 
 if (progress.phases.length !== expectedPhaseOrder.length) {

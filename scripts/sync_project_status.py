@@ -44,6 +44,14 @@ STALE_CURRENT_PATTERNS = [
     re.compile(r"canonical memberships remain unmaterialized", re.IGNORECASE),
     re.compile(r"real data has not been parsed", re.IGNORECASE),
     re.compile(r"M1 under engineering review", re.IGNORECASE),
+    re.compile(
+        r"P7C\.7C\.3A(?:\s*[—-][^.;\n]*)?\s+(?:is|là)\s+(?:the\s+)?next\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:next engineering milestone|milestone kỹ thuật tiếp theo).*P7C\.7C\.3A\b",
+        re.IGNORECASE,
+    ),
 ]
 WEBSITE_STATUS_FILES = [
     REPO_ROOT / "website" / "content" / "progress.yaml",
