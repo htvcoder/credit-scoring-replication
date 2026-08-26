@@ -51,7 +51,7 @@ def test_homepage_and_roadmap_use_the_source_status_summary() -> None:
     summary = status["project"]["current_status_summary"]
     normalized_summary = summary.casefold()
     assert "scientific execution" in normalized_summary
-    assert "chưa bắt đầu" in normalized_summary
+    assert "has not started" in normalized_summary
     assert "canonical execution" in normalized_summary
     assert "pending/no-go" in normalized_summary
     assert "canonical execution complete" not in normalized_summary
