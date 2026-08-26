@@ -1,17 +1,10 @@
-# BÁO CÁO TIẾN ĐỘ CÔNG VIỆC – SPRINT 2
+# BÁO CÁO CÔNG VIỆC – SPRINT 2
 
 - **Người báo cáo:** Hoàng Trọng Vĩnh
 - **Người hướng dẫn:** Trần Công Phú Khánh
 - **Thời gian:** Sprint 2 (03/08/2026 - 15/08/2026)
 - **Đơn vị:** VinSmart Future - Fintech
 - **Dự án:** Credit Scoring Replication
-- **Phạm vi Sprint:** Phase 5 đến hết Phase 8
-- **Mục tiêu Sprint:** Hoàn thành Phase 8
-- **Cập nhật đến ngày:** 13/08/2026
-
-> Báo cáo tiến độ giữa Sprint, phản ánh bằng chứng có trong repository tại cutoff; không coi engineering validation, preflight hoặc launch readiness là kết quả khoa học.
-
-## Tình hình thực hiện công việc
 
 | STT | Mô tả | Trạng thái | Ghi chú |
 | --: | ----- | ---------- | ------- |
@@ -33,38 +26,11 @@
 | 16 | Phase 7 – P7C.4B.2c: Outer-refit/overhead preflight framework. | Hoàn thành | Process-isolated run/resume và atomic lifecycle đã controlled-validate; target execution pending. |
 | 17 | Phase 7 – P7C.4B.2d: Target evidence/authorization review. | Hoàn thành | Static evidence contract sẵn sàng thu thập môi trường; chưa có effective authorization hoặc preflight. |
 | 18 | Phase 7 – P7C.4B.2e: Controlled target-canary operations. | Hoàn thành | Runbook/CLI và fixture tests cho launch record, receipt, monitor/resume và artifact gate; chưa có target operation hay receipt thực tế. |
-| 19 | Phase 7 – Core scientific replication. | Đang thực hiện | Current checkpoint là P7C.4B.2 operational gate; scientific execution chưa bắt đầu và canonical execution NO-GO. |
-| 20 | Phase 8 – CatBoost modern reassessment. | Chưa thực hiện | Minimum evidence cho RQ3; phụ thuộc protocol/baseline tương thích và Phase 7 closeout. |
-| 21 | Phase 8 – TabNet modern reassessment. | Chưa thực hiện | Phụ thuộc resource checkpoint và protocol separation. |
-| 22 | Phase 8 – FT-Transformer modern reassessment. | Chưa thực hiện | Optional theo resource checkpoint; cần no-go hợp lệ nếu không chạy. |
+| 19 | Phase 7 – Core scientific replication. | Đang thực hiện | Trạng thái hiện hành: P7C.7C.3A và P7C.7C.3B0 đã completed; P7C.7C.3B là milestone engineering kế tiếp. P7C.7C.3 vẫn blocked; canonical scientific execution chưa bắt đầu, NO-GO/unauthorized. |
+| 20 | Phase 7 – P7C.7C.3A: Separate Inner-Validation Scoring Boundary. | Hoàn thành | Repository-frozen; independently audited; Windows và Linux certified. Chỉ có synthetic/engineering validation, không phải scientific execution. |
+| 21 | Phase 7 – P7C.7C.3B0: Real-Data Adapter Contract & Readiness. | Hoàn thành | Contract-frozen; Linux certified; verdict `READY_FOR_3B_IMPLEMENTATION`. Không có real-data model fitting hoặc scientific execution. |
+| 22 | Phase 7 – P7C.7C.3B: Real-data adapter implementation. | Kế tiếp | Milestone engineering kế tiếp theo contract đã frozen; không authorize canonical scientific execution. |
 
-## Tổng hợp tiến độ Sprint 2
+## Kết quả Sprint 2
 
-Phase 5 và Phase 6 đã completed. Phase hiện tại là **Phase 7**, checkpoint hiện tại là **P7C.4B.2**: vận hành target preflight/canary theo các control contract đã hoàn thiện. Phase gần nhất completed toàn bộ là **Phase 6**. Phase 8 **chưa bắt đầu**; chưa có aggregation kết quả khoa học.
-
-## Tình hình hiện tại
-
-Scientific execution **chưa bắt đầu**, chưa completed và chưa có scientific results. Không có evidence về target environment collection, effective authorization, systemd submission receipt hoặc target preflight completion. Các artifacts P7B, P7C.2, P7C.3 và P7C.4B là engineering/protocol/readiness evidence; không dùng làm scientific results. Phase 8 chưa bắt đầu.
-
-## Công việc còn lại của Sprint 2
-
-1. Thực hiện operational gates còn lại của P7C.4B.2 trên target được phê duyệt: collect environment, review, effective authorization và bounded target preflight/canary; chỉ tiếp tục khi mỗi gate pass và có receipt/artifact validation.
-2. Dựa trên preflight evidence, khóa execution/cost/canonical mode và hoàn tất các readiness/manifest gate thực tế của Phase 7 trước scientific execution.
-3. Chạy, validate và closeout core scientific replication theo protocol đã khóa; chỉ khi có completion evidence mới aggregate scientific results.
-4. Bắt đầu Phase 8 với CatBoost trên protocol/metric tương thích; quyết định TabNet và FT-Transformer bằng resource checkpoint hoặc no-go có căn cứ.
-5. Validate, aggregate và closeout Phase 8; sau đó đồng bộ trạng thái Sprint.
-
-## Đánh giá khả năng hoàn thành mục tiêu Sprint
-
-Tại ngày 13/08/2026 còn 2 ngày đến 15/08/2026. Phase 7 vẫn chưa có target preflight completion hay scientific execution; Phase 8 chưa bắt đầu. Vì vậy mục tiêu hoàn thành Phase 8 trong Sprint 2 có **rủi ro rất cao** và không đủ bằng chứng để cam kết. Rủi ro chính là authorization/target compute, thời gian chạy và validation/aggregation còn phụ thuộc sau Phase 7.
-
-## Kết quả Sprint 2 tại thời điểm báo cáo
-
-Sprint đã closeout Phase 5 classical/ensemble validation infrastructure và Phase 6 MLP infrastructure/hardening. Phase 7 đã hoàn thiện protocol, feasibility, final-grid/scientific-scope decisions và target-canary operational controls đến P7C.4B.2e; chưa có scientific execution hoặc scientific evidence. Phase 8 chưa bắt đầu, nên mục tiêu còn lại là thực thi và closeout Phase 7 trước khi có thể tạo evidence RQ3.
-
-## Lưu ý
-
-- Đây là báo cáo tiến độ giữa Sprint, không phải tổng kết Sprint.
-- Nguồn trạng thái canonical là `website/content/progress.yaml`.
-- Smoke, synthetic, reduced, feasibility và engineering-validation artifacts là non-publishable; launch/readiness không đồng nghĩa completion.
-- `vm-run-001` là historical/non-canonical; `vm-run-002` historical invalid; `vm-run-003` là canonical feasibility evidence tại Git `84c71266d0eb375effc317601602fb9deb67d7d2`, không phải scientific result.
+Sprint đã closeout Phase 5 classical/ensemble validation infrastructure và Phase 6 MLP infrastructure/hardening. Trong chronology Sprint, Phase 7 đã hoàn thiện protocol, feasibility, final-grid/scientific-scope decisions và target-canary operational controls đến P7C.4B.2e. Cập nhật tiếp diễn sau Sprint ghi nhận P7C.7C.3A đã repository-frozen và P7C.7C.3B0 đã contract-frozen; P7C.7C.3B là bước kế tiếp, trong khi P7C.7C.3 vẫn blocked. Chưa có scientific execution hoặc scientific evidence. Kết quả Sprint 2 chỉ đánh giá scope đến Phase 7 và không suy diễn completion từ công việc roadmap ở Phase sau.
