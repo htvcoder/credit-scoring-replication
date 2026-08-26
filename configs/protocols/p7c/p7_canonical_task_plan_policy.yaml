@@ -1,0 +1,93 @@
+schema_version: 2
+policy_id: p7-canonical-task-plan-v2
+policy_status: split_authority_refreeze_under_review_not_repository_frozen
+scientific_contract_binding:
+  path: configs/protocols/p7c/p7_canonical_mlp_scientific_contract.yaml
+  commit: 99f907f0a5a8e22daa848396ea7c34799d4d4ecf
+  digest: dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c
+source_bindings:
+  p7a:
+    path: configs/protocols/p7a/p7a_candidate_manifest.yaml
+    digest: 62b5bddc29017cf152607dab029d790e7c6f822bcf840a814b81a90228025f4e
+  p7c4b2a:
+    path: configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml
+    digest: 4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75
+  split_authority:
+    path: configs/protocols/p7c/p7_canonical_split_authority.yaml
+    digest: 2be47069bbca75b3cb87c2cc5069479e317c1e72e3971c941b9af74cb004a87a
+seed_realization:
+  policy_id: P7_CANONICAL_COMMON_SEED_V1
+  policy_status: approved_project_specific_task_manifest_realization
+  domain: p7-canonical-mlp-scientific-seed-v1
+  root_seed: 42
+  canonical_payload_fields:
+    - domain
+    - root_seed
+    - dataset_id
+    - model_id
+    - outer_repeat
+    - outer_fold
+    - fit_scope
+    - inner_fold
+    - stream_id
+  inner_fit_scope: inner
+  outer_refit_fit_scope: outer_refit
+  outer_inner_fold_representation: omitted
+  canonicalization: utf8_json_sorted_keys_compact_separators_nan_forbidden
+  digest_algorithm: sha256
+  integer_algorithm: first_8_digest_bytes_unsigned_big_endian_modulo_2147483647
+  first_digest_bytes: 8
+  byte_order: big
+  modulus: 2147483647
+  allowed_seed_minimum: 0
+  allowed_seed_maximum: 2147483646
+  candidate_id_in_seed_payload: false
+  inner_streams:
+    - model_initialization
+    - early_stopping_holdout
+    - dataloader_shuffle
+    - stochastic_model_behavior
+  outer_refit_streams:
+    - model_initialization
+    - dataloader_shuffle
+    - stochastic_model_behavior
+  contract_stream_mapping:
+    model_initialization: model_initialization
+    early_stopping_holdout: inner_early_stopping_holdout
+    dataloader_shuffle: dataloader_shuffle
+    stochastic_model_behavior: stochastic_model_behavior
+  common_seed_semantics: COMMON_SEED_BASIS_NOT_IDENTICAL_RNG_TRAJECTORY
+task_model:
+  inner_record_kind: INNER_LOGICAL_FIT
+  outer_record_kind: OUTER_REFIT_SLOT
+  outer_execution_status: DEFERRED_PENDING_INNER_SELECTION
+  deferred_outer_fields:
+    - selected_candidate_id
+    - selected_candidate_parameters
+    - selection_evidence_digest
+    - inner_best_epochs
+    - outer_epoch_budget
+    - final_outer_seed_bundle
+    - final_outer_logical_fit_id
+  dataset_count: 6
+  outer_partition_count: 90
+  inner_fold_count: 5
+  candidate_count_total_per_outer_partition: 120
+  inner_logical_fit_count: 54000
+  outer_refit_slot_count: 270
+  executable_outer_refit_count: 0
+  eventual_complete_workload_count: 54270
+ordering_policy:
+  outer_partitions: dataset_scope_order_then_outer_repeat_ascending_then_outer_fold_ascending
+  inner_tasks: outer_partition_ordinal_then_model_scope_order_then_candidate_index_then_inner_fold_ascending
+  outer_refit_slots: outer_partition_ordinal_then_model_scope_order
+  json_objects: utf8_canonical_json_sorted_keys_compact_separators_nan_forbidden
+  line_endings: lf
+generator:
+  identity: creditrep-p7-canonical-task-plan-generator
+  version: 2
+  source_commit: 5e174665d7a766708e1531ac170b4b8338d84f7d
+lock:
+  algorithm: sha256-canonical-json
+  scope: all_fields_except_lock
+  policy_sha256: 6f209b9dfa6271f0b364221c86b2e39c960ba261e135d93d1bf1033ff9d43464

@@ -1,0 +1,270 @@
+schema_version: 1
+contract_id: p7-canonical-mlp-scientific-contract-v1
+contract_status: content_locked_by_human_decision_patch_under_review
+decision_record_ids:
+  - P7-MLP-P0-01
+  - P7-MLP-P0-02
+  - P7-MLP-P0-03
+  - P7-MLP-P0-04
+  - P7-MLP-P0-05
+  - P7-MLP-P0-06
+decision_record: docs/P7_CANONICAL_SCIENTIFIC_CONTRACT_DECISIONS.md
+source_protocol_binding:
+  path: configs/protocols/p7a/p7a_candidate_manifest.yaml
+  sha256: 62b5bddc29017cf152607dab029d790e7c6f822bcf840a814b81a90228025f4e
+source_scientific_manifest_binding:
+  path: configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml
+  sha256: 4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75
+dataset_scope:
+  - AC
+  - GC
+  - HMEQ
+  - TH02
+  - TC
+  - GMC
+split_protocol:
+  outer_strategy: repeated_stratified_2fold
+  outer_splits: 2
+  outer_repeats:
+    AC: 10
+    GC: 10
+    TH02: 10
+    HMEQ: 5
+    TC: 5
+    GMC: 5
+  inner_strategy: stratified_kfold
+  inner_splits: 5
+  root_seed: 42
+  split_identity_policy: locked_p7a_derivation_unchanged
+preprocessing_policy:
+  path: configs/protocols/protocol_a.yaml
+  sha256: cf0dc5e342efe636dff2f0ac9dabcb4bdeca337c0a19f8c9414c7eaeaa499750
+  protocol_id: protocol_a
+  fit_scope: corresponding_training_partition_only
+candidate_manifest_binding:
+  authority: EXACT_CANDIDATE_LIST_IS_AUTHORITATIVE
+  path: configs/protocols/p7c/p7c4b2a_mlp_scientific_manifest.yaml
+  sha256: 4d8636c3606e07e243efd2bc7be12806e7adf4fc1b19dbe0dc113a35adc57f75
+  candidate_counts:
+    mlp_1: 24
+    mlp_3: 48
+    mlp_5: 48
+  batch_normalization_binding: preserve_exact_locked_assignments
+model_scope:
+  models:
+    - mlp_1
+    - mlp_3
+    - mlp_5
+  candidate_count_total: 120
+training_policy:
+  optimizer:
+    id: rmsprop
+    alpha: 0.99
+    eps: 1.0e-8
+    momentum: 0.0
+    centered: false
+    weight_decay: candidate.l2
+  candidate_learning_rate: candidate.learning_rate
+  learning_rate_scheduler: none
+  batch_size: 32
+  maximum_epochs: 200
+  inner_candidate_evaluation:
+    early_stopping: true
+    validation_strategy: stratified_holdout
+    validation_fraction: 0.2
+    validation_source: inner_training_partition_only
+    stopping_quantity: binary_cross_entropy_validation_loss
+    patience_epochs: 20
+    minimum_improvement: 0.0001
+    best_state_behavior: restore_best_validation_loss_epoch_parameters
+  outer_test_isolation: forbidden_for_training_stopping_epoch_selection_and_model_selection
+architecture_policy:
+  binary_output:
+    output_dimension: 1
+    raw_output: logit
+    loss: BCEWithLogitsLoss
+    probability_transform: sigmoid
+    probability_semantics: P(class_1=bad/default)
+  hidden_activation: relu
+  hidden_block_order:
+    - linear
+    - optional_batch_norm
+    - relu
+    - dropout
+  linear_bias: enabled_preserve_existing_implementation
+  initialization:
+    policy_id: preserve_existing_pytorch_module_reset_parameters_semantics
+    framework: pytorch
+    implementation_reference:
+      - torch.nn.Linear.reset_parameters
+      - torch.nn.BatchNorm1d.reset_parameters
+    initializer_override: forbidden
+    runtime_version_policy: exact_pytorch_version_must_be_digest_bound_by_future_task_manifest
+  float_precision: float32
+  l2_parameter_collection: rmsprop_weight_decay_over_model_parameters_same_collection_as_existing_optimizer_construction
+randomness_policy:
+  policy_id: COMMON_RANDOM_NUMBER_POLICY
+  root_seed: 42
+  split_seed_policy: preserve_locked_p7a_split_identities
+  scientific_streams:
+    - model_initialization
+    - inner_early_stopping_holdout
+    - dataloader_shuffle
+    - stochastic_model_behavior
+  seed_derivation:
+    concrete_realization_status: PENDING_SEPARATE_REVIEW_AND_CANONICAL_TASK_MANIFEST_FREEZE
+    permitted_task_manifest_mechanisms:
+      - materialize_exact_integer_seed_per_scientific_stream_and_task
+      - bind_separately_reviewed_deterministic_derivation_algorithm_version_and_identity
+    task_manifest_freeze_requirements:
+      - reviewed
+      - frozen
+      - digest_bound
+      - schedule_invariant
+      - candidate_independent_where_common_seed_basis_required
+      - all_scientific_rng_streams_explicit_no_hidden_framework_randomness
+    runner_responsibility: CONSUME_FROZEN_TASK_MANIFEST_SEED_REALIZATION_ONLY
+    runner_seed_choice_or_derivation_authority: forbidden
+  candidate_identity_in_common_seed_basis: false
+  common_within_inner_comparison_fold: true
+  common_seed_semantics: COMMON_SEED_BASIS_NOT_IDENTICAL_RNG_TRAJECTORY
+  schedule_invariant: true
+  retry_seed_policy: same_logical_fit_same_scientific_seed_bundle_new_attempt_identity
+candidate_selection_policy:
+  selector: roc_auc
+  fold_aggregation: arithmetic_mean_over_five_inner_fold_scores
+  direction: maximize
+  selected_per: model_family_and_outer_partition
+  tie_break:
+    score_equality: exact_no_tolerance
+    non_finite_candidate_treatment: exclude_candidate_if_any_valid_candidate_remains_fail_if_none
+    canonical_parameter_serialization: json_sort_keys_true_compact_separators_utf8_no_nan
+    parameter_order: canonical_parameter_json_ascending
+    final_fallback: candidate_index_ascending
+outer_refit_policy:
+  policy_id: PROJECT_SPECIFIC_CANONICAL_REFIT_POLICY
+  inner_best_epoch_count: 5
+  outer_epoch_budget: sorted_five_inner_best_epochs_index_2
+  model_initialization: fresh
+  preprocessing_fit_scope: complete_outer_training_partition
+  training_scope: complete_outer_training_partition
+  early_stopping: false
+  outer_test_use: evaluation_only_after_refit
+  evaluation_order: fit_preprocessing_then_train_exact_epoch_budget_then_predict
+prediction_policy:
+  score: sigmoid_probability_class_1_bad_default
+  class_mapping:
+    "0": good/non-default
+    "1": bad/default
+  diagnostic_threshold: 0.5
+  outer_prediction_retention: immutable_per_outer_partition
+  default_dataset_pooling: false
+metric_policy:
+  paper_core:
+    - roc_auc
+    - brier_score
+    - partial_gini
+    - emp
+  project_additional:
+    - log_loss
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - confusion_matrix
+  emp:
+    status: unsupported
+    value: null
+    reason: insufficient_economic_inputs_for_defensible_numeric_emp
+    missing_input_identifiers:
+      - benefit_of_accepting_good_applicant_b1
+      - cost_of_accepting_bad_applicant_c0
+      - review_cost_c_star
+      - joint_economic_distribution_h_b1_c0
+      - economic_threshold_policy
+  partial_gini:
+    paper_context_b: 0.4
+    formula_status: PENDING_POSTPROCESSING_FORMULA_LOCK
+    runner_blocking: false
+    scientific_acceptance_blocking: true
+    prediction_requirement: immutable_outer_predictions_required
+failure_retry_policy:
+  state_model: LOGICAL_FIT_TO_ONE_OR_MORE_ATTEMPTS_TO_EXACTLY_ONE_TERMINAL_LOGICAL_OUTCOME
+  retry_semantics: FRESH_RETRY_FROM_LOGICAL_FIT_BOUNDARY
+  retry_invariants:
+    partial_attempt_accepted: false
+    new_attempt_identity: true
+    same_logical_fit_identity: true
+    same_scientific_seed_bundle: true
+    restart_boundary: logical_fit_start
+    checkpoint_continuation: false
+    optimizer_state_continuation: false
+    epoch_continuation: false
+  resume_status: CANONICAL_RESUME_NOT_YET_PROVEN
+aggregation_policy:
+  outer_partition_record: retain_predictions_and_metric_record
+  repetition_metric: arithmetic_mean_of_two_outer_fold_metric_values
+  dataset_metric: arithmetic_mean_of_repetition_metric_values
+  repetition_standard_deviation:
+    quantity: standard_deviation_across_repetition_level_metric_estimates
+    estimator_convention_status: DEFERRED_DOWNSTREAM_REPORTING_DECISION
+    runner_blocking: false
+    scientific_acceptance_blocking: true
+  default_prediction_pooling: false
+  downstream_only:
+    - average_ranks
+    - friedman_rom_tests
+    - bayesian_comparisons
+    - confidence_intervals
+    - other_cross_model_statistical_analyses
+completion_policy:
+  lifecycle:
+    - EXECUTION_STARTED
+    - LOGICAL_WORK_COMPLETED
+    - ARTIFACT_INTEGRITY_VALIDATED
+    - SCIENTIFIC_COVERAGE_VALIDATED
+    - SCIENTIFICALLY_ACCEPTED
+    - PUBLISHABLE
+  machine_verifiable_stages:
+    - EXECUTION_STARTED
+    - LOGICAL_WORK_COMPLETED
+    - ARTIFACT_INTEGRITY_VALIDATED
+    - SCIENTIFIC_COVERAGE_VALIDATED
+  human_review_stages:
+    - SCIENTIFICALLY_ACCEPTED
+    - PUBLISHABLE
+  completion_marker_semantics: operational_completion_never_implies_scientific_acceptance
+publication_policy:
+  scientific_acceptance_required: true
+  publication_approval_required: true
+  non_scientific_artifact_promotion: forbidden
+expected_workload_counts:
+  outer_partitions: 90
+  inner_folds_per_outer_partition: 5
+  inner_logical_fits: 54000
+  outer_refits: 270
+  total_logical_fits: 54270
+known_pending_postprocessing_items:
+  - partial_gini_formula
+  - repetition_sd_estimator_convention
+known_pending_task_manifest_items:
+  - scientific_seed_realization_freeze
+scientific_deviation_disclosures:
+  - six_public_dataset_partial_replication
+  - project_seed_and_split_realization
+  - project_specific_training_controls
+  - project_specific_outer_refit
+  - single_logit_bce_parameterization
+  - pytorch_initialization_and_float32_dependency
+  - l2_weight_decay_over_existing_model_parameter_collection
+  - locked_reduced_candidate_subset_24_48_48
+  - locked_bn_assignment_resolution_of_paper_count_inconsistency
+  - single_roc_auc_selector
+  - project_specific_dataset_aggregation
+  - repetition_sd_estimator_convention_deferred
+  - numeric_emp_unsupported
+  - partial_gini_formula_pending
+lock:
+  algorithm: sha256-canonical-json
+  scope: all_fields_except_lock
+  contract_sha256: dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c

@@ -1,6 +1,15 @@
 # Phương pháp dự kiến
 
-Website hiện mô tả phương pháp ở mức kế hoạch và trạng thái nghiệm thu kỹ thuật. P7C.3: Completed — canonical feasibility pilot accepted. P7C.4B.1: Completed — harness CPU sequential/parallel-2 đã qua independent operational readiness review. P7C.4B.2a đã khóa scientific scope MLP balanced 24/48/48 và giữ MLP-5. P7C.4B.2b executable bounded-preflight harness đã sẵn sàng và chỉ được kiểm thử bằng fixture; target compute preflight, runtime/cost, canonical mode và canonical/GPU execution vẫn pending/NO-GO. Đây không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.
+Website hiện mô tả phương pháp ở mức kế hoạch, scientific contract và trạng thái nghiệm thu kỹ thuật. P7C.7A MLP scientific contract vẫn giữ digest `dceb064ccc61c21d1d80de8e2a48ccdf292c4c0a4ef1c34b6b40dc24001bbd5c`. P7C.7B.2 split authority/task-plan v2, downstream rebind, P7C.7C.2A-R và M0 vẫn repository-frozen; P7C.7C.2A-M1 repository-freeze tại `3227861d6f58fb23d090e98f71b71bff8b38bb6b`. Dưới explicit membership-only authorization, canonical P3C membership của sáu dataset đã materialized và validated; binding manifest đã generated, validated và binding-accepted. Real dataset rows chỉ được parse để tạo membership. Không có preprocessing, model training/scientific execution, prediction, metric, executable outer refit, scientific result hoặc canonical scientific authorization. P7C.7C.3A — Separate Inner-Validation Scoring Boundary là milestone kỹ thuật tiếp theo và P7C.7C.3 vẫn blocked.
+
+## P7C.7B.2 split authority
+
+- Sáu dataset bind exact repository-relative source, existing SHA-256, extracted registry semantics, target mapping, identifier/ignored columns và reader configuration.
+- Loader contract bind source digest và giữ parser-emission row order. Split member là zero-based integer row position, chỉ consume bằng `.iloc`; sorting, filtering và deduplication bị cấm.
+- Outer protocol là repeated stratified 2-fold với repeats 10/10/5/10/5/5, root seed 42 và `shuffle = true`; inner protocol là stratified 5-fold với `shuffle = true` trên outer-train positions.
+- `P7_CANONICAL_SPLIT_SEED_V1` và `P7_CANONICAL_STRATIFIED_ROUND_ROBIN_V1` freeze exact seed/hash/RNG/allocation/member-order semantics; synthetic CPython 3.11 shuffle conformance vectors are part of that scientific authority. CPython 3.11.15 plus pandas/xlrd versions are separately locked designated Linux materialization provenance, not scientific identity; PyYAML is validation tooling provenance.
+- Refrozen plan giữ 90 outer partitions, 54,000 inner logical fits, 270 deferred outer slots và 0 executable outer refits. Tất cả logical-fit ID đổi do new authority binding; candidate/model fields và training seed bundles không đổi.
+- M1 implementation đã được dùng trong designated training environment để load exact rows và tạo outer/inner positional membership dưới membership-only authorization. Việc parse rows chỉ phục vụ membership derivation; không có preprocessing hoặc model execution.
 
 ## Replication core
 
@@ -27,8 +36,11 @@ Website hiện mô tả phương pháp ở mức kế hoạch và trạng thái 
 
 ## Bước tiếp theo
 
-- P7C.4B.2a đã ghi nhận DR-P7C-03/04 approved và digest-locked proposed MLP scientific scope; đây là reduced deterministic subset, không phải exhaustive replication. P7C.4B.2b đã cung cấp CLI/guards, process-isolated runner, atomic artifact/resume/retry validator, telemetry reconstruction và fail-closed projection/RAM/cost/execution-plan contracts. Fresh target P1/P2 mỗi run cần typed profile/environment, proposal và effective authorization riêng; boolean flag không authorize target execution. Target single-VM preflight vẫn pending. Fixture validation chỉ là engineering evidence non-publishable; không dùng predictive metric/ranking để giảm grid.
-- Core replication chỉ được bắt đầu cho scope đã khóa sau P7C.7 readiness gate. Không có pilot metric nào được dùng để chọn CART candidate.
+- Bước kế tiếp là P7C.7C.3A — Separate Inner-Validation Scoring Boundary; boundary phải giữ `gradient-training subset != early-stopping holdout != inner-validation scoring set`.
+- Canonical membership evidence đã materialized, post-validated và binding-accepted. Đây là non-publishable membership infrastructure evidence, không phải preprocessing-validation hoặc scientific result, và không authorize canonical model execution.
+- Real-data model adapter, production/batch execution validation, execution planning/RC refreeze và explicit canonical scientific execution authorization vẫn là prerequisites riêng.
+- Sau runner validation mới thu thập timing RMSProp/full-refit phù hợp, kiểm tra overhead event-envelope, tạo projection/plan mới và refreeze execution RC. Historical timing/plan vẫn có giá trị provenance nhưng không trực tiếp áp dụng cho contract mới.
+- Core replication chỉ được bắt đầu sau P7C.7 readiness gate và một approval/authorization riêng. Không có pilot, smoke, timing hoặc preflight metric nào được dùng làm scientific result.
 
 ## P7C.4B.2c outer-refit/overhead preflight
 

@@ -51,11 +51,13 @@ def test_homepage_and_roadmap_use_the_source_status_summary() -> None:
     summary = status["project"]["current_status_summary"]
     normalized_summary = summary.casefold()
     assert "scientific execution" in normalized_summary
-    assert "chưa bắt đầu" in normalized_summary
+    assert "has not started" in normalized_summary
     assert "canonical execution" in normalized_summary
     assert "pending/no-go" in normalized_summary
     assert "canonical execution complete" not in normalized_summary
     assert "canonical execution ready" not in normalized_summary
+    assert "materialized, validated, and binding-accepted" in normalized_summary
+    assert "p7c.7c.3a" in normalized_summary
 
     phase7 = next(phase for phase in status["phases"] if phase["numeric_id"] == 7)
     checkpoints = {item["id"]: item["status"] for item in phase7["checkpoints"]}
@@ -72,6 +74,8 @@ def test_homepage_and_roadmap_use_the_source_status_summary() -> None:
     assert checkpoints["P7C.4B.2"] == "in_progress"
     assert checkpoints["P7C.4B.2a"] == "completed"
     assert checkpoints["P7C.4B.2b"] == "completed"
+    assert checkpoints["P7C.7C.2A"] == "completed"
+    assert checkpoints["P7C.7C.3"] == "blocked"
 
     homepage = HOMEPAGE_PATH.read_text(encoding="utf-8")
     content = CONTENT_PATH.read_text(encoding="utf-8")

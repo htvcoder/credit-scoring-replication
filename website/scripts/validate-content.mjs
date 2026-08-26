@@ -109,9 +109,23 @@ const homepageSummary = progress.project?.current_status_summary;
 if (typeof homepageSummary !== "string" || !homepageSummary.trim()) {
   fail("project.current_status_summary is required for homepage and roadmap status copy.");
 } else {
-  if (!/P7C\.3:\s*Completed — canonical feasibility pilot accepted.*vm-run-003.*CPU feasibility PASS.*memory feasibility PASS.*execution stability PASS.*non-publishable.*không phải kết quả hiệu năng dự báo hoặc kết quả khoa học cuối cùng.*scientific execution.*chưa bắt đầu/i.test(homepageSummary)) {
-    fail("Homepage status summary must state canonical P7C.3 acceptance, PASS boundaries, non-publishable scope, and preserve the no-scientific-execution boundary.");
+  if (!/P7C\.7C\.2A-M0 and M1 are repository-frozen.*3227861d6f58fb23d090e98f71b71bff8b38bb6b.*Canonical membership evidence is materialized, validated, and binding-accepted.*No preprocessing.*scientific execution.*predictions.*metrics.*P7C\.7C\.3A/i.test(homepageSummary)) {
+    fail("Homepage status summary must state the M1 freeze, accepted M2 membership lifecycle, no-scientific-execution boundary, and P7C.7C.3A next milestone.");
   }
+}
+
+const p7c7c2a = (phase7?.checkpoints || []).find((checkpoint) => checkpoint.id === "P7C.7C.2A");
+if (
+  p7c7c2a?.status !== "completed" ||
+  p7c7c2a?.evidence?.validation?.canonical_membership_materialization !== "PASS" ||
+  p7c7c2a?.evidence?.validation?.post_materialization_validation !== "PASS" ||
+  p7c7c2a?.evidence?.validation?.binding_manifest_generation !== "PASS" ||
+  p7c7c2a?.evidence?.validation?.binding_manifest_validation !== "PASS" ||
+  p7c7c2a?.evidence?.cardinalities?.resolved_inner_logical_fits !== 54000 ||
+  p7c7c2a?.evidence?.cardinalities?.executable_outer_refits !== 0 ||
+  p7c7c2a?.evidence?.control_state?.canonical_scientific_execution_authorized !== false
+) {
+  fail("P7C.7C.2A must retain the accepted M2 evidence boundary and unauthorized scientific-execution state.");
 }
 
 if (progress.phases.length !== expectedPhaseOrder.length) {

@@ -1,5 +1,12 @@
 # Xác thực nested-CV MLP
 
+> **Canonical Phase-7 boundary:** P6C retry/resume và final-refit behavior dưới
+> đây là historical engineering validation. Human-approved P7 contract content
+> (patch vẫn under review) chỉ cho phép
+> `FRESH_RETRY_FROM_LOGICAL_FIT_BOUNDARY`, giữ
+> `CANONICAL_RESUME_NOT_YET_PROVEN`, và yêu cầu fresh complete-outer-train refit
+> theo median của năm inner best epochs. Future runner chưa được triển khai.
+
 ## P6C.1B-b
 
 Ngay sau mỗi lần `fit` MLP, runner chụp deep-copy JSON-safe của training summary,
