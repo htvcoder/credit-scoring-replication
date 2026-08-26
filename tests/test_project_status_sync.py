@@ -97,6 +97,8 @@ def test_phase3_stale_website_text_fails(tmp_path: Path) -> None:
         "Canonical memberships remain unmaterialized.",
         "Real data has not been parsed.",
         "M1 under engineering review.",
+        "P7C.7C.3A is next.",
+        "Next engineering milestone: P7C.7C.3A.",
     ],
 )
 def test_stale_membership_current_status_fails(
@@ -159,6 +161,39 @@ def test_canonical_membership_evidence_freeze_is_recorded() -> None:
         "predictions_or_metrics_generated": False,
         "canonical_scientific_execution_authorized": False,
     }
+
+
+def test_phase7_closure_status_is_recorded() -> None:
+    status = load_status()
+    phase7 = sync.phases_by_number(status)[7]
+    checkpoints = {item["id"]: item for item in phase7["checkpoints"]}
+
+    assert phase7["status"] == "in_progress"
+
+    three_a = checkpoints["P7C.7C.3A"]
+    assert three_a["status"] == "completed"
+    assert three_a["evidence"] == {
+        "closure": "repository_frozen",
+        "frozen_commit": "28108ac4221b9ece1efb868d5b5b880181278c3e",
+        "merged_on_main": True,
+        "certifications": {"windows": "certified", "linux": "certified"},
+    }
+
+    three_b0 = checkpoints["P7C.7C.3B0"]
+    assert three_b0["status"] == "completed"
+    assert three_b0["evidence"] == {
+        "closure": "contract_frozen",
+        "frozen_commit": "ec8d6d078b6d0ac7c19554d9be7447cbd88ba963",
+        "merged_on_main": True,
+        "audit_verdict": "READY_FOR_3B_IMPLEMENTATION",
+        "certification": {"linux": "certified"},
+    }
+
+    assert checkpoints["P7C.7C.3B"]["status"] == "next"
+    assert checkpoints["P7C.7C.3"]["status"] == "blocked"
+    assert "P7C.7C.3A is next" not in status["project"][
+        "current_status_summary"
+    ]
 
 
 def test_phase4_planned_still_fails() -> None:

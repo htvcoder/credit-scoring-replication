@@ -52,12 +52,18 @@ def test_homepage_and_roadmap_use_the_source_status_summary() -> None:
     normalized_summary = summary.casefold()
     assert "scientific execution" in normalized_summary
     assert "has not started" in normalized_summary
-    assert "canonical execution" in normalized_summary
-    assert "pending/no-go" in normalized_summary
+    assert "canonical scientific execution" in normalized_summary
+    assert "no-go/unauthorized" in normalized_summary
     assert "canonical execution complete" not in normalized_summary
     assert "canonical execution ready" not in normalized_summary
-    assert "materialized, validated, and binding-accepted" in normalized_summary
     assert "p7c.7c.3a" in normalized_summary
+    assert "repository-frozen" in normalized_summary
+    assert "p7c.7c.3b0" in normalized_summary
+    assert "ready_for_3b_implementation" in normalized_summary
+    assert "p7c.7c.3b is next" in normalized_summary
+    assert "outer refits remain non-executable" in normalized_summary
+    assert "no scientific results exist" in normalized_summary
+    assert "p7c.7c.3a is next" not in normalized_summary
 
     phase7 = next(phase for phase in status["phases"] if phase["numeric_id"] == 7)
     checkpoints = {item["id"]: item["status"] for item in phase7["checkpoints"]}
@@ -75,7 +81,23 @@ def test_homepage_and_roadmap_use_the_source_status_summary() -> None:
     assert checkpoints["P7C.4B.2a"] == "completed"
     assert checkpoints["P7C.4B.2b"] == "completed"
     assert checkpoints["P7C.7C.2A"] == "completed"
+    assert checkpoints["P7C.7C.3A"] == "completed"
+    assert checkpoints["P7C.7C.3B0"] == "completed"
+    assert checkpoints["P7C.7C.3B"] == "next"
     assert checkpoints["P7C.7C.3"] == "blocked"
+
+    closure = {item["id"]: item.get("evidence") for item in phase7["checkpoints"]}
+    assert closure["P7C.7C.3A"]["frozen_commit"] == (
+        "28108ac4221b9ece1efb868d5b5b880181278c3e"
+    )
+    assert closure["P7C.7C.3A"]["certifications"] == {
+        "windows": "certified",
+        "linux": "certified",
+    }
+    assert closure["P7C.7C.3B0"]["frozen_commit"] == (
+        "ec8d6d078b6d0ac7c19554d9be7447cbd88ba963"
+    )
+    assert closure["P7C.7C.3B0"]["audit_verdict"] == "READY_FOR_3B_IMPLEMENTATION"
 
     homepage = HOMEPAGE_PATH.read_text(encoding="utf-8")
     content = CONTENT_PATH.read_text(encoding="utf-8")

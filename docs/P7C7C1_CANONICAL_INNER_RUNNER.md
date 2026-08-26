@@ -1,8 +1,9 @@
 # P7C.7C.1 canonical single-inner runner
 
 Status: the P7C.7C.1 downstream authority rebind is repository-frozen. The
-P7C.7C.3A separate inner-validation scoring boundary is implemented for review.
-This component remains a synthetic-validation boundary, not a production or
+P7C.7C.3A separate inner-validation scoring boundary is repository-frozen at
+`28108ac4221b9ece1efb868d5b5b880181278c3e`, independently audited, and
+Windows/Linux certified. This component remains a synthetic-validation boundary, not a production or
 scientific execution boundary. Canonical scientific execution is unauthorized.
 
 ## Architecture and safety boundary
@@ -191,7 +192,7 @@ Tests provide evidence but are not an authority source.
 SCIENTIFIC_CONTRACT = LOCKED
 CANONICAL_TASK_PLAN = LOCKED
 P7C7C1_AUTHORITY_REBIND = REPOSITORY_FROZEN
-P7C7C3A_SCORING_BOUNDARY = IMPLEMENTED_FOR_REVIEW_SYNTHETIC_ONLY
+P7C7C3A_SCORING_BOUNDARY = REPOSITORY_FROZEN_SYNTHETIC_ONLY
 REAL_DATA_ADAPTER = NOT IMPLEMENTED
 SYNTHETIC_BATCH_EXECUTOR = IMPLEMENTED_SYNTHETIC_ONLY
 OUTER_REFIT_MATERIALIZER = NOT IMPLEMENTED
