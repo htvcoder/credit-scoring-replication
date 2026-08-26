@@ -10,22 +10,50 @@ downstream provenance rebind is repository-frozen at
 P7C.7C.2A-R adapts the previously suspended membership-binding implementation
 to those identities. The implementation is repository-frozen at
 `0cc3920833327486407f3a51755d56c43a950590`. The subsequent P7C.7C.2A-M0
-pre-materialization gate and runbook are under review; this does not mark
-membership materialization complete.
+pre-materialization gate is repository-frozen at
+`426b01347e1749ab98caa455446f36f0d6a95aed`, and M1 is repository-frozen at
+`3227861d6f58fb23d090e98f71b71bff8b38bb6b`.
 
-This milestone is zero-model and pre-materialization:
+Canonical six-dataset membership evidence was subsequently materialized and
+validated under explicit membership-only authorization. Binding-manifest
+generation and validation passed, and the binding was accepted:
 
 ```text
-canonical_membership_generated = false
-real_dataset_loaded = false
+canonical_membership_generated = true
+canonical_membership_validated = true
+canonical_membership_binding_accepted = true
+real_dataset_rows_parsed_for_membership_only = true
+preprocessing_performed = false
 model_scientific_execution = false
-canonical_execution_authorized = false
+predictions_or_metrics_generated = false
+canonical_scientific_execution_authorized = false
 ```
 
-No canonical six-dataset membership artifact or binding manifest is generated
-or checked in by this work. Synthetic P3C-shaped evidence is used only for
-non-publishable structural tests. P7C.7C.3 remains blocked. The separate P3C
-inner-validation scoring boundary and real-data adapter remain pending.
+No generated evidence is checked into the repository. The canonical artifacts
+remain at designated training-server control/evidence locations under
+`/secure/p7c7c2a-m2-20260826-01`; these are not repository-portable source
+paths. P7C.7C.3 remains blocked. P7C.7C.3A — Separate Inner-Validation Scoring
+Boundary is the next engineering milestone; a real-data model adapter,
+production/batch execution validation, execution planning/RC refreeze, and
+explicit scientific execution authorization remain pending.
+
+## Accepted M2 binding evidence
+
+The accepted binding manifest is at the designated training-server evidence
+location
+`/secure/p7c7c2a-m2-20260826-01/canonical-split-binding-manifest.json`.
+Its logical `manifest_integrity_digest` is
+`c601c5726466ff044d0351f5dbdd3b452beae520c7b6df330bf5dc950f2db7ea`;
+the separate raw file SHA-256 is
+`af9597aee4ca6a308e3c40131620d79a24ad6666aa47e000623abbb3c450c666`.
+The source membership top manifest has logical integrity digest
+`1e2430746b5d060e5b372c19ea4f279c4f11517998c596192efb757aaaae7fd6`
+and separate raw file SHA-256
+`afe298fbfae62cd5d06cd5cf900f025c835f748b91f3cb36a6be2bc4f3109afd`.
+
+The accepted replay resolves all 54,000 logical fits exactly once across 450
+inner bindings and confirms that shared task variants use one materialized
+split. All 270 outer-refit slots remain deferred and zero are executable.
 
 ## Authority rule
 
@@ -145,6 +173,7 @@ execution.
 
 P7C.7C.2A-M1 now supplies the safe six-dataset membership-only materializer
 and read-only validator described in
-`docs/P7C7C2A_M1_CANONICAL_MEMBERSHIP_MATERIALIZER.md`. They remain under
-engineering review, and the canonical Stage 3 run is still explicitly
-unauthorized. No canonical membership evidence exists.
+`docs/P7C7C2A_M1_CANONICAL_MEMBERSHIP_MATERIALIZER.md`. M1 is
+repository-frozen, and canonical membership evidence is materialized,
+validated, and binding-accepted. Canonical scientific execution remains
+explicitly unauthorized.

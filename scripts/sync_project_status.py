@@ -40,6 +40,10 @@ STALE_CURRENT_PATTERNS = [
     re.compile(r"Next phase\s*:\s*Phase\s*3", re.IGNORECASE),
     re.compile(r"Phase 3 là bước tiếp theo", re.IGNORECASE),
     re.compile(r"bắt đầu \*\*Phase 3", re.IGNORECASE),
+    re.compile(r"canonical membership evidence does not exist", re.IGNORECASE),
+    re.compile(r"canonical memberships remain unmaterialized", re.IGNORECASE),
+    re.compile(r"real data has not been parsed", re.IGNORECASE),
+    re.compile(r"M1 under engineering review", re.IGNORECASE),
 ]
 WEBSITE_STATUS_FILES = [
     REPO_ROOT / "website" / "content" / "progress.yaml",
@@ -386,9 +390,15 @@ def validate_current_status_text(files: list[Path]) -> ValidationResult:
             display_path = path.relative_to(REPO_ROOT)
         except ValueError:
             display_path = path
-        for line_number, line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
+        text = path.read_text(encoding="utf-8")
+        if path in MANAGED_DOCS:
+            text = re.sub(
+                rf"{re.escape(BEGIN)}.*?{re.escape(END)}",
+                "",
+                text,
+                flags=re.DOTALL,
+            )
+        for line_number, line in enumerate(text.splitlines(), start=1):
             if historical_marker.search(line):
                 continue
             for pattern in STALE_CURRENT_PATTERNS:
